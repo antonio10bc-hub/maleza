@@ -20,3 +20,13 @@ Tinta marrón oscura (`TINTA`), luz desde arriba a la izquierda, tres tonos por 
 Pensado para partidas de hasta una hora. En `juego.js`: `VUELVE` (segundos hasta que sale otra caja) y `ORO_CADA` (segundos entre cajas doradas). En `mapas.js`: `cuantas` (cajas por mapa).
 
 Tres piezas iguales de la reserva se fusionan en una del nivel siguiente (`fusiona`). Colores por nivel: gris, azul, morado, amarillo y rojo (`TONOS` en `piezas.js` y `.nv` en `style.css`).
+
+## Jugar en grupo
+
+Hasta 10 móviles en una sala. Se entra con el QR o el enlace, que lleva la clave tras la `#`.
+- `red.js`: la red de Pique (MQTT, servidores públicos gratuitos) con todo cifrado (AES-GCM): por ahí viajan posiciones. No quitar el cifrado.
+- `sala.js`: reglas (`Reglas`, sin pantalla ni red) y sala (`Sala`): el anfitrión tiene el estado y lo difunde; si calla unos 9 s, sigue otro. Las acciones van numeradas y se repiten hasta que constan. Tiempos arriba: `ENFRIA`, `REVANCHA`, `T_RETO`, `T_TURNO`.
+- `grupo.js`: portada, vestíbulo, los demás en el mapa, retos, ranking y podio.
+- Si cambia el formato de los mensajes, subir `PROTO`.
+- Probar: `node tests/reglas.js`. Con `?net=local&yo=a` (y `yo=b`…) varias pestañas del mismo navegador juegan sin internet.
+- Límite: el anfitrión se fía de lo que dice cada móvil sobre dónde está.

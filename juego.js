@@ -1,5 +1,4 @@
 'use strict';
-{
 const $ = id => document.getElementById(id);
 const az = (a, b) => a + Math.random() * (b - a);
 const elige = a => a[Math.random() * a.length | 0];
@@ -22,8 +21,10 @@ try { G = { ...G, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch 
 const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(G)); } catch {} };
 // Mapa activo. El primero, dibujado a mano, es el 0; los demás salen de «Crear mapa».
 let D; // el propio G hace de mapa 0
+let I = G; // piezas y equipo en uso: los de la partida en solitario o los de la sala (grupo.js)
+const enSala = () => !!Sala.S.clave;
 let limite, foto = null, cuadroP = null;
-const cajas = () => (D.cajas || []).filter(k => k.t < Date.now()); // las recogidas vuelven al rato, en otro sitio
+const cajas = () => enSala() ? Sala.S.sala?.cajas || [] : (D.cajas || []).filter(k => k.t < Date.now()); // las recogidas vuelven al rato, en otro sitio
 const generado = () => D !== G;
 const edificios = () => generado() ? D.edif : [CASA, ...EDIFICIOS];
 // El mapa 0 no tiene los mismos datos que los generados: aquí se le da la misma forma.
@@ -38,6 +39,7 @@ let yo = [0, 0], pinta = [0, 0], entero = false;
 const ORO_CADA = [150, 270];
 let oro = null, oroEn = az(90, 150);
 function relojOro(s) {
+  if (enSala()) return pintaOro();
   if (!libre() || lejos || !G.piezas || !D.cajas) return;
   if (oro) { oro.queda -= s; if (oro.queda <= 0) { oro = null; oroEn = az(...ORO_CADA); avisa('La caja dorada se ha esfumado. Ya saldrá otra.'); } }
   else if ((oroEn -= s) <= 0) {
@@ -45,7 +47,10 @@ function relojOro(s) {
     oro = { ...p, queda: Math.round(Math.max(90, dist([p.x, p.y], yo) + 60)) }; // tiempo de sobra para llegar andando
     avisa('¡Caja dorada! Corre, que se va.', 5000); navigator.vibrate?.([80, 60, 80, 60, 200]); pip(659, 784, 988, 1319);
   }
-  const t = oro && Math.ceil(oro.queda), txt = oro ? `Caja dorada a ${Math.round(dist([oro.x, oro.y], yo))} m · ${t / 60 | 0}:${String(t % 60).padStart(2, '0')}` : '';
+  pintaOro();
+}
+function pintaOro() {
+  const t = oro && Math.max(0, Math.ceil(oro.queda)), txt = oro ? `Caja dorada a ${Math.round(dist([oro.x, oro.y], yo))} m · ${t / 60 | 0}:${String(t % 60).padStart(2, '0')}` : '';
   $('oro').hidden = !oro; if ($('oro').textContent !== txt) $('oro').textContent = txt;
 }
 let lejos = false, puntoCal = null, trazo = null, vigia = null, ultima = null, primera = true, prec = 0, calibrando = false;
@@ -55,9 +60,9 @@ function avisa(t, ms = 3500) { $('aviso').textContent = t; clearTimeout(tAviso);
 
 function mueve(p) {
   yo = p;
-  if (!libre() || lejos || !G.piezas) return;
+  if (!libre() || lejos || !I.piezas) return;
   const alcance = modo === 'gps' ? Math.max(4, Math.min(7, prec * .8)) : 1.8, k = [...(oro ? [oro] : []), ...cajas()].find(k => dist([k.x, k.y], p) < alcance);
-  if (k) recoge(k);
+  if (k) enSala() ? pideCaja(k) : recoge(k);
 }
 
 /* ---------- GPS ---------- */
@@ -80,15 +85,17 @@ function lectura(pos) {
   mueve([yo[0] + (p[0] - yo[0]) * k, yo[1] + (p[1] - yo[1]) * k]);
 }
 function falloGPS(e) {
-  if (e.code === 1) { ponCasa(); avisa('Sin permiso de ubicación. Actívalo en los ajustes del navegador.', 7000); }
+  if (e.code === 1) { if (!enSala()) ponCasa(); avisa('Sin permiso de ubicación. Actívalo en los ajustes del navegador.', 7000); }
   else avisa('Buscando satélites…');
 }
 let cerrojo = null;
 async function despierta() { try { cerrojo = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && modo === 'gps') despierta(); });
+function barra() { const s = enSala(); $('bCompite').textContent = s ? 'Retar' : 'Competir'; $('bMapas').textContent = s ? 'Ranking' : 'Mapas'; $('bModo').textContent = s ? 'Sala' : modo === 'gps' ? 'Jugar en casa' : 'Usar GPS'; }
 function ponGPS() {
   if (!navigator.geolocation) return avisa('Este navegador no tiene GPS.');
-  modo = 'gps'; primera = true; $('joy').hidden = true; $('bModo').textContent = 'Jugar en casa'; $('senal').textContent = 'Buscando GPS…';
+  if (vigia !== null) navigator.geolocation.clearWatch(vigia);
+  modo = 'gps'; primera = true; $('joy').hidden = true; barra(); $('senal').textContent = 'Buscando GPS…';
   vigia = navigator.geolocation.watchPosition(lectura, falloGPS, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   despierta();
   if (!D.origen) calibra();
@@ -97,7 +104,7 @@ function ponCasa() {
   if (vigia !== null) navigator.geolocation.clearWatch(vigia);
   vigia = null; modo = 'casa'; lejos = false; cerrojo?.release?.(); cerrojo = null; ultima = null;
   if (!dentro(yo, limite)) yo = borde(yo, limite);
-  $('joy').hidden = false; $('bModo').textContent = 'Usar GPS'; $('senal').textContent = 'Modo casa'; verVista('mapa');
+  $('joy').hidden = false; barra(); $('senal').textContent = enSala() ? 'Con mando' : 'Modo casa'; verVista('mapa');
 }
 function calibra() { puntoCal = null; $('cSi').disabled = true; verVista('calibrar'); avisa('Ponte en un punto que reconozcas, por ejemplo una esquina, y tócalo en el mapa.', 0); }
 async function fijaCal() {
@@ -155,10 +162,11 @@ function cuadro(t) {
   camino(PARCELA); c.fillStyle = '#e6c78e'; c.fill(); Pintor.textura(c, -90, -70, 180, 140, 9); camino(PARCELA); c.strokeStyle = TINTA; c.lineWidth = .55; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .25; c.stroke();
   }
   if (generado()) campamento(t); else { for (const e of [...EDIFICIOS, CASA]) Pintor.sombraCasa(c, e); EDIFICIOS.forEach((e, i) => Pintor.casa(c, e, TEJAS[[2, 1, 2][i]])); Pintor.casa(c, CASA, TEJAS[0]); }
-  let yoPintado = vista !== 'mapa' && !(modo === 'gps' && D.origen);
   const kc = todo ? Math.max(1.1, 17 / cam.z) : 1.1; // en la vista completa, tamaño de icono
-  for (const k of [...cajas(), ...(oro ? [oro] : [])].sort((a, b) => a.y - b.y)) { if (!yoPintado && k.y > pinta[1]) { jugador(t); yoPintado = true; } Pintor.caja(c, k.x, k.y, k === oro ? kc * 1.35 : kc, quieto ? 0 : t, k === oro); }
-  if (!yoPintado) jugador(t);
+  const cosas = [...cajas(), ...(oro ? [oro] : [])].map(k => [k.y, () => Pintor.caja(c, k.x, k.y, k === oro ? kc * 1.35 : kc, quieto ? 0 : t, k === oro)]);
+  if (enSala()) otros(t, dt, cosas);
+  if (vista === 'mapa' || modo === 'gps' && D.origen) cosas.push([pinta[1], () => jugador(t)]);
+  cosas.sort((a, b) => a[0] - b[0]).forEach(k => k[1]()); // de atrás adelante
   if (!generado()) ARBOLES.forEach(([x, y, r], i) => r && Pintor.arbol(c, x, y, r, COPAS[i]));
   if (trazo?.length > 1) { camino(trazo, false); c.strokeStyle = '#d9482b'; c.lineWidth = .35; c.stroke(); }
   if (puntoCal && vista === 'calibrar') { bola(...puntoCal, 1.1, '#fff'); bola(...puntoCal, .75, '#d9482b'); }
@@ -197,33 +205,37 @@ function brujula() {
   c.fillStyle = TINTA; c.font = '800 14px Nunito,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.round(d) + ' m', 0, 1); c.restore();
 }
 function jugador(t) {
-  if (vista !== 'mapa' || entero) return chincheta();
-  c.save(); c.translate(...pinta); c.scale(PERSONA, PERSONA); figura(t, PERSONA); c.restore();
+  if (Math.abs(yo[0] - pinta[0]) > .04) mira = Math.sign(yo[0] - pinta[0]);
+  const col = enSala() && Sala.mio() ? COLORES[Sala.mio().c] : '#d9482b';
+  if (vista !== 'mapa' || entero) return chincheta(pinta, col);
+  c.save(); c.translate(...pinta); c.scale(PERSONA, PERSONA);
+  if (modo === 'gps') { c.beginPath(); c.arc(0, 0, Math.min(prec, 12) / PERSONA, 0, 7); c.fillStyle = '#ffffff2b'; c.fill(); }
+  figura(t, dist(yo, pinta) > .05, mira, col); c.restore();
 }
 const PERSONA = .85; // unos 2 m con sombrero, sea cual sea el tamaño del mapa
-function chincheta() {
-  c.save(); c.translate(...pinta); c.scale(1 / cam.z, 1 / cam.z); c.lineWidth = 2.5; c.strokeStyle = TINTA;
-  c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-4, -9, -12, -13, -12, -22); c.arc(0, -22, 12, Math.PI, 0); c.bezierCurveTo(12, -13, 4, -9, 0, 0); c.closePath(); c.fillStyle = '#d9482b'; c.fill(); c.stroke();
+function chincheta(p, col, k = 1) {
+  c.save(); c.translate(...p); c.scale(k, k); c.scale(1 / cam.z, 1 / cam.z); c.lineWidth = 2.5; c.strokeStyle = TINTA;
+  c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-4, -9, -12, -13, -12, -22); c.arc(0, -22, 12, Math.PI, 0); c.bezierCurveTo(12, -13, 4, -9, 0, 0); c.closePath(); c.fillStyle = col; c.fill(); c.stroke();
   c.beginPath(); c.arc(0, -22, 4.5, 0, 7); c.fillStyle = '#fff4dc'; c.fill(); c.restore();
 }
 let mira = 1;
-function figura(t, e) {
-  const anda = dist(yo, pinta) > .05, p = anda && !quieto ? Math.sin(t / 95) : 0, s = Math.abs(p) * .12; if (Math.abs(yo[0] - pinta[0]) > .04) mira = Math.sign(yo[0] - pinta[0]);
-  if (modo === 'gps') { c.beginPath(); c.arc(0, 0, Math.min(prec, 12) / e, 0, 7); c.fillStyle = '#ffffff2b'; c.fill(); }
+const tono = (hex, k) => '#' + [1, 3, 5].map(i => Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k + (k > 1 ? 14 : 0) | 0).toString(16).padStart(2, '0')).join('');
+function figura(t, anda, mira, col) {
+  const p = anda && !quieto ? Math.sin(t / 95) : 0, s = Math.abs(p) * .12;
   const caja = (x, y, w, h, q, r = .14) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = q; c.fill(); c.stroke(); };
   c.fillStyle = SOMBRA; c.beginPath(); c.ellipse(.15, .06, .75, .28, 0, 0, 7); c.fill();
   c.save(); c.scale(mira, 1); c.lineWidth = .11; c.strokeStyle = TINTA;
   caja(-.38, -.5 - Math.max(0, p) * .16, .33, .52, '#5b4030'); caja(.05, -.5 - Math.max(0, -p) * .16, .33, .52, '#5b4030');
   c.translate(0, -s);
   caja(-.72, -1.25, .42, .72, '#6f8f3d', .18); // mochila
-  caja(-.45, -1.35, .9, .95, '#d9482b', .28); c.fillStyle = '#a8351f'; c.beginPath(); c.roundRect(mira > 0 ? .12 : -.4, -1.28, .28, .82, .14); c.fill();
-  caja(.02 + p * .12, -1.2, .27, .62, '#e8674a', .13); caja(-.36, -1.45, .74, .24, '#f7c948', .1);
+  caja(-.45, -1.35, .9, .95, col, .28); c.fillStyle = tono(col, .75); c.beginPath(); c.roundRect(mira > 0 ? .12 : -.4, -1.28, .28, .82, .14); c.fill();
+  caja(.02 + p * .12, -1.2, .27, .62, tono(col, 1.12), .13); caja(-.36, -1.45, .74, .24, '#f7c948', .1);
   c.beginPath(); c.arc(.04, -1.78, .47, 0, 7); c.fillStyle = '#f0c39a'; c.fill(); c.stroke();
   c.fillStyle = TINTA; for (const a of [.08, .33]) { c.beginPath(); c.ellipse(a, -1.7, .055, .085, 0, 0, 7); c.fill(); }
   c.fillStyle = '#e58a6c88'; c.beginPath(); c.arc(.36, -1.55, .08, 0, 7); c.fill();
   c.beginPath(); c.ellipse(.02, -2, .92, .25, 0, 0, 7); c.fillStyle = '#d9b35e'; c.fill(); c.stroke();
   c.beginPath(); c.moveTo(-.46, -2.02); c.quadraticCurveTo(-.42, -2.6, .02, -2.58); c.quadraticCurveTo(.48, -2.6, .5, -2.02); c.quadraticCurveTo(.02, -1.9, -.46, -2.02); c.closePath(); c.fillStyle = '#f5d98b'; c.fill(); c.stroke();
-  c.strokeStyle = '#a8351f'; c.lineWidth = .13; c.beginPath(); c.moveTo(-.4, -2.12); c.quadraticCurveTo(.02, -2, .44, -2.12); c.stroke();
+  c.strokeStyle = tono(col, .75); c.lineWidth = .13; c.beginPath(); c.moveTo(-.4, -2.12); c.quadraticCurveTo(.02, -2, .44, -2.12); c.stroke();
   c.restore();
 }
 
@@ -275,39 +287,41 @@ $('eBorrar').onclick = () => { D.cajas = []; guarda(); };
 $('eReset').onclick = replanta;
 $('eLim').onclick = () => { marcando = !marcando; $('eLim').classList.toggle('ok', marcando); if (marcando) avisa('Rodea tu terreno con el dedo. Toca sin arrastrar para quitar los límites.', 0); else pistaEdit(); };
 $('eListo').onclick = () => verVista('mapa');
-$('bModo').onclick = () => modo === 'gps' ? ponCasa() : ponGPS();
+$('bModo').onclick = () => enSala() ? hojaSala() : modo === 'gps' ? ponCasa() : ponGPS();
 $('cNo').onclick = () => D.origen ? verVista('mapa') : ponCasa();
 $('cSi').onclick = fijaCal;
 
 /* ---------- Hojas ---------- */
-function abre(h) { $('hojaIn').innerHTML = h; $('hoja').hidden = false; $('hoja').scrollTop = 0; }
-const cierra = () => $('hoja').hidden = true;
+let hojaDe = ''; // qué hoja de la sala está abierta, para refrescarla
+function abre(h) { hojaDe = ''; $('hojaIn').innerHTML = h; $('hoja').hidden = false; $('hoja').scrollTop = 0; }
+const cierra = () => { hojaDe = ''; $('hoja').hidden = true; };
 function inicio() {
   abre(`<h2>Piedra, papel o caja</h2><p>Hay cajas de cartón repartidas por el mapa. Ve andando hasta ellas, ábrelas y a ver qué te sale.</p><div class="lista tres">${Object.keys(TIPOS).map(t => `<div>${ficha(t + 1)}${TIPOS[t].n}</div>`).join('')}</div><p>Para empezar te llevas una de cada. Con ellas haces un equipo de hasta seis y compites.</p><div class="pie"><button class="ok" id="empieza">Empezar</button></div>`);
   $('empieza').onclick = () => { G.piezas = { piedra1: 1, papel1: 1, tijera1: 1 }; G.seis = ['piedra1', 'papel1', 'tijera1']; guarda(); listaMapas(); };
 }
 const orden = (a, b) => nivelDe(b) - nivelDe(a) || a.localeCompare(b);
+const apunta = o => enSala() ? Sala.haz(o) : guarda();
 // Cada pieza sale en un solo sitio: o en el equipo o en la reserva.
 function equipo(cambio) { // cambio: pieza de la reserva que espera hueco con el equipo lleno
-  const libres = p => G.piezas[p] - G.seis.filter(q => q === p).length, res = Object.keys(G.piezas).filter(p => libres(p) > 0).sort(orden), n = G.seis.length, total = res.reduce((a, p) => a + libres(p), 0);
+  const libres = p => I.piezas[p] - I.seis.filter(q => q === p).length, res = Object.keys(I.piezas).filter(p => libres(p) > 0).sort(orden), n = I.seis.length, total = res.reduce((a, p) => a + libres(p), 0);
   abre(`<div class="rueda"><div class="bloque"><h2>Tu equipo <span class="cta">${n} de 6</span></h2><p class="mini1">${cambio ? `<b>¿Cuál cambias por ${nombre(cambio)}?</b>` : n ? 'Compites con estas. Toca para quitar.' : 'Vacío. Mete piezas de la reserva.'}</p>
-    <div class="seis ${cambio ? 'elige' : ''}">${Array.from({ length: 6 }, (_, i) => G.seis[i] ? `<button data-q="${i}">${ficha(G.seis[i])}</button>` : '<span class="hueco"></span>').join('')}</div>
+    <div class="seis ${cambio ? 'elige' : ''}">${Array.from({ length: 6 }, (_, i) => I.seis[i] ? `<button data-q="${i}">${ficha(I.seis[i])}</button>` : '<span class="hueco"></span>').join('')}</div>
     </div><div class="bloque"><h2>En la reserva <span class="cta">${total}</span></h2><p class="mini1">${!total ? 'Todas tus piezas están en el equipo.' : n < 6 ? 'Sin usar. Toca para meter en el equipo.' : 'Sin usar. Toca para cambiar por otra.'}</p>
     <div class="lista piezas">${res.map(p => `<div><button data-p="${p}" class="${p === cambio ? 'act' : ''}">${ficha(p, libres(p) > 1 ? `<i class="por">×${libres(p)}</i>` : '')}</button>${libres(p) >= 3 && nivelDe(p) < NIVELES ? `<button class="fus" data-f="${p}" aria-label="Fusionar tres: ${nombre(p)}">Fusionar</button>` : ''}</div>`).join('')}</div></div>
     <div class="bloque aparte"><h2>Qué sale en las cajas</h2><p>Piedra, papel y tijera, por igual. El nivel depende de la caja:</p>
     <table class="prob"><thead><tr><th>Nivel</th>${PROB.map((_, i) => `<th><b class="nv n${i + 1}">${i + 1}</b></th>`).join('')}</tr></thead><tbody>${[['Normal', PROB], ['Dorada', PROB_ORO]].map(([t, l]) => `<tr class="${l === PROB_ORO ? 'dor' : ''}"><th>${t}</th>${l.map(x => `<td>${x ? x + ' %' : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table>${modo === 'gps' ? '<button id="reCal">Volver a calibrar el GPS</button>' : ''}</div></div>
     <div class="pie fijo"><button class="ok" id="cerrar">Volver al mapa</button></div>`);
-  const rueda = () => $('hojaIn').querySelector('.rueda'), otra = c => { guarda(); const y = rueda().scrollTop; equipo(c); rueda().scrollTop = c ? 0 : y; };
-  $('hojaIn').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cambio ? G.seis.splice(+b.dataset.q, 1, cambio) : G.seis.splice(+b.dataset.q, 1); otra(); });
-  $('hojaIn').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = b.dataset.p; if (G.seis.length < 6) { G.seis.push(p); otra(); } else otra(p === cambio ? undefined : p); });
+  const rueda = () => $('hojaIn').querySelector('.rueda'), otra = c => { if (!c) apunta({ k: 'seis', seis: [...I.seis] }); const y = rueda().scrollTop; equipo(c); rueda().scrollTop = c ? 0 : y; };
+  $('hojaIn').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cambio ? I.seis.splice(+b.dataset.q, 1, cambio) : I.seis.splice(+b.dataset.q, 1); otra(); });
+  $('hojaIn').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = b.dataset.p; if (I.seis.length < 6) { I.seis.push(p); otra(); } else otra(p === cambio ? undefined : p); });
   $('hojaIn').querySelectorAll('[data-f]').forEach(b => b.onclick = () => fusiona(b.dataset.f));
   $('cerrar').onclick = cierra; if ($('reCal')) $('reCal').onclick = () => { cierra(); calibra(); };
 }
 // Tres iguales de la reserva hacen una del nivel siguiente. Se guarda antes de la animación.
 async function fusiona(p) {
   const q = tipoDe(p) + (nivelDe(p) + 1), y = $('hojaIn').querySelector('.rueda').scrollTop;
-  if (nivelDe(p) >= NIVELES || G.piezas[p] - G.seis.filter(x => x === p).length < 3) return;
-  G.piezas[p] -= 3; if (!G.piezas[p]) delete G.piezas[p]; G.piezas[q] = (G.piezas[q] || 0) + 1; guarda();
+  if (nivelDe(p) >= NIVELES || I.piezas[p] - I.seis.filter(x => x === p).length < 3) return;
+  I.piezas[p] -= 3; if (!I.piezas[p]) delete I.piezas[p]; I.piezas[q] = (I.piezas[q] || 0) + 1; apunta({ k: 'fus', p });
   abre(`<div class="abrir premio fusion"><h2>Fusionando…</h2><div class="horno">${[0, 1, 2].map(i => `<div class="t${i}">${ficha(p)}</div>`).join('')}</div><p>Tres de nivel ${nivelDe(p)}</p></div>`);
   pip(262, 330, 392, 440, 523, 587, 659); navigator.vibrate?.([30, 120, 40, 90, 50, 60, 60, 40, 70]); await espera(quieto ? 200 : 1250);
   pip(784, 988, 1319); navigator.vibrate?.(200);
@@ -326,27 +340,32 @@ function recoge(k) {
     const otra = Mapas.sitios(terreno(), foto, 1, [yo, ...D.cajas.filter(q => q !== k).map(q => [q.x, q.y])])[0] || { x: k.x, y: k.y };
     D.cajas = D.cajas.filter(q => q !== k); D.cajas.push({ ...otra, t: Date.now() + az(...VUELVE) * 1000 });
   }
-  guarda();
+  guarda(); abreCaja({ p, dor, nueva, entra });
+}
+function abreCaja({ p, dor, nueva, entra }) {
   palo = [0, 0]; bolita.style.transform = ''; navigator.vibrate?.([60, 40, 60]); pip(330, 440);
   abre(`<div class="abrir"><h2>${dor ? '¡La caja dorada!' : '¡Una caja!'}</h2><button id="cajon" aria-label="Abrir la caja">${dor ? CAJA_ORO : CAJA_SVG}</button><p>Tócala para abrirla</p></div>`);
   $('cajon').onclick = async () => {
     $('cajon').onclick = null; $('cajon').classList.add('tiembla'); pip(180, 180, 220, 220); navigator.vibrate?.([30, 50, 30, 50, 30]); await espera(quieto ? 100 : 800);
     const nv = nivelDe(p); pip(...[523, 659, 784, 988, 1319].slice(0, nv + 1)); navigator.vibrate?.(60 * nv);
-    abre(`<div class="abrir premio n${nv}"><h2>${nombre(p)}</h2><div class="sale">${ficha(p)}</div><p>${nueva ? '¡Nueva! ' : `Ya tienes ${G.piezas[p]}. `}${entra ? 'Se une a tu equipo.' : 'Va a la reserva.'}</p><div class="pie"><button class="ok" id="sigue">Seguir</button></div></div>`);
-    $('sigue').onclick = () => { cierra(); const n = cajas().length; avisa(n ? `Queda${n > 1 ? 'n' : ''} ${n} caja${n > 1 ? 's' : ''} en el mapa.` : 'No quedan cajas. En menos de un minuto saldrán más.'); };
+    abre(`<div class="abrir premio n${nv}"><h2>${nombre(p)}</h2><div class="sale">${ficha(p)}</div><p>${nueva ? '¡Nueva! ' : `Ya tienes ${I.piezas[p]}. `}${entra ? 'Se une a tu equipo.' : 'Va a la reserva.'}</p><div class="pie"><button class="ok" id="sigue">Seguir</button></div></div>`);
+    $('sigue').onclick = () => { cierra(); if (enSala()) return; const n = cajas().length; avisa(n ? `Queda${n > 1 ? 'n' : ''} ${n} caja${n > 1 ? 's' : ''} en el mapa.` : 'No quedan cajas. En menos de un minuto saldrán más.'); };
   };
 }
 
 /* ---------- Mapas ---------- */
 const esc = t => String(t).replace(/[&<>"']/g, x => `&#${x.charCodeAt()};`);
-async function usaMapa(id) {
-  D = G.mapas.find(m => m.id === id) || G; G.actual = generado() ? D.id : 0; guarda();
+async function usaMapa(id, suyo) { // suyo: el mapa de una sala, que no es de este móvil
+  D = suyo || G.mapas.find(m => m.id === id) || G; if (!suyo) { G.actual = generado() ? D.id : 0; guarda(); }
   foto = cuadroP = null; limite = generado() ? D.lim || circulo(D.r) : PARCELA; encuadra();
   yo = generado() ? Mapas.hueco(D, [D.camp[0] + 1, D.camp[1] + 3]) : P([[715, 425]])[0]; pinta = [...yo]; cam.x = yo[0]; cam.y = yo[1]; entero = false; primera = true; lejos = false; oro = null; oroEn = az(90, 150); $('oro').hidden = true;
   $('credito').hidden = !generado();
-  if (generado() && D.foto) { const m = D; try { const b = await Mapas.fotos('get', m.id), i = b && await createImageBitmap(b); if (D === m) foto = i || null; } catch {} if (D !== m) return; if (!foto) avisa('No encuentro la foto de este mapa. Créalo otra vez para recuperarla.', 6000); }
+  if (generado() && D.foto) { const m = D; try { const b = await Mapas.fotos('get', m.id), i = b && await createImageBitmap(b); if (D === m) foto = i || null; } catch {} if (D !== m) return;
+    if (!foto && suyo) { try { const f = await Mapas.bajaFoto(m, x => D === m && avisa(`Pintando el terreno… ${Math.round(x * 100)} %`, 0)); if (D === m) foto = f; } catch {} if (D !== m) return; avisa('', 0); }
+    if (!foto) avisa(suyo ? 'La foto aérea no ha llegado: verás el mapa sencillo.' : 'No encuentro la foto de este mapa. Créalo otra vez para recuperarla.', 6000); }
   if (generado()) { const m = D, t = $('aviso').textContent; if (!t) avisa('Dibujando el mapa…', 0); await espera(50); if (D !== m) return; if (!t) avisa('', 0); }
   if (generado()) cuadroP = Pintor.prepara(D, foto, Math.min(40, zJuego() * Math.min(devicePixelRatio || 1, 2)));
+  if (enSala()) return;
   if (!D.cajas || D.ritmo !== 2) { D.ritmo = 2; reparte(); } // los mapas de antes tenían menos cajas y más lentas
   if (modo === 'gps' && !D.origen && !(D === G && G.oculto)) calibra();
 }
@@ -356,9 +375,9 @@ function listaMapas(que, cual) { // que: «nombre» o «borrar» sobre el mapa �
   const fila = ([id, n, d]) => id !== cual ? `<div class="mapa"><button data-m="${id}" class="fila ${id === G.actual ? 'act' : ''}"><b>${esc(n)}</b><small>${d}${id === G.actual ? ' · en uso' : ''}</small></button><button data-n="${id}" aria-label="Cambiar el nombre de ${esc(n)}">${LAPIZ}</button><button data-b="${id}" aria-label="Borrar ${esc(n)}">${CUBO}</button></div>`
     : que === 'nombre' ? `<form class="mapa" id="fNom"><input id="nNom" maxlength="30" autocomplete="off" aria-label="Nombre del mapa" value="${esc(n)}"><button class="ok">Guardar</button></form>`
     : `<div class="mapa borra"><b>¿Borrar «${esc(n)}»?</b><button id="siB">Borrar</button><button id="noB">No</button></div>`;
-  abre(`<h2>¿Dónde jugamos?</h2><p>Crea un mapa del sitio en el que estás, pintado sobre su foto aérea y con cajas repartidas.</p><div class="pie"><button class="ok" id="crear">Crear mapa</button>${todos.map(fila).join('')}${hay ? '<button id="edita">Editar las cajas de este mapa</button><button id="vuelve">Volver al mapa</button>' : ''}</div>`);
+  abre(`<h2>¿Dónde jugamos?</h2><p>Crea un mapa del sitio en el que estás, pintado sobre su foto aérea y con cajas repartidas.</p><div class="pie"><button class="ok" id="crear">Crear mapa</button>${todos.map(fila).join('')}${hay ? '<button id="edita">Editar las cajas de este mapa</button><button id="vuelve">Volver al mapa</button>' : ''}<button id="aInicio">Ir al inicio</button></div>`);
   const cada = (a, f) => $('hojaIn').querySelectorAll(`[data-${a}]`).forEach(b => b.onclick = () => f(+b.dataset[a]));
-  $('crear').onclick = creaMapa; if (hay) { $('edita').onclick = () => { cierra(); editar(); }; $('vuelve').onclick = cierra; }
+  $('crear').onclick = () => creaMapa(); $('aInicio').onclick = portada; if (hay) { $('edita').onclick = () => { cierra(); editar(); }; $('vuelve').onclick = cierra; }
   cada('m', id => { cierra(); if (id !== G.actual) usaMapa(id); }); cada('n', id => listaMapas('nombre', id)); cada('b', id => listaMapas('borrar', id));
   if ($('fNom')) { $('nNom').focus(); $('nNom').select(); $('fNom').onsubmit = e => { e.preventDefault(); const n = $('nNom').value.trim(), m = G.mapas.find(m => m.id === cual) || G; if (n) m.nombre = n; guarda(); listaMapas(); }; }
   if ($('siB')) { $('noB').onclick = () => listaMapas(); $('siB').onclick = () => {
@@ -366,7 +385,7 @@ function listaMapas(que, cual) { // que: «nombre» o «borrar» sobre el mapa �
     guarda(); if (cual === G.actual) usaMapa(G.mapas[0]?.id || 0); listaMapas();
   }; }
 }
-function creaMapa() {
+function creaMapa(fin) { // fin: a dónde volver si se crea para una sala
   let centro = null, r = 100, ver = 0;
   const VISTA = 300; // metros del centro al borde de la vista previa
   abre(`<h2>Crear mapa</h2><p id="cmTxt" role="status">Usa tu ubicación o pega unas coordenadas de Google Maps.</p>
@@ -392,17 +411,17 @@ function creaMapa() {
   $('cmCoord').oninput = e => { const m = e.target.value.match(/^\s*\(?(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\)?\s*$/); if (m && Math.abs(m[1]) < 85 && Math.abs(m[2]) <= 180) { clearTimeout(e.target.t); e.target.t = setTimeout(() => $('cmFoto') && situa([+m[1], +m[2]]), 600); } };
   $('cmFoto').onclick = e => { const b = $('cmFoto').getBoundingClientRect(), x = ((e.clientX - b.left) / b.width * 2 - 1) * VISTA, y = ((e.clientY - b.top) / b.height * 2 - 1) * VISTA; situa([centro[0] - y / M, centro[1] + x / (M * Math.cos(centro[0] * Math.PI / 180))]); };
   $('cmRadio').oninput = e => { r = +e.target.value; aro(); };
-  $('cmNo').onclick = () => listaMapas();
+  $('cmNo').onclick = () => fin ? fin() : listaMapas();
   $('cmSi').onclick = async () => {
     const nombre = $('cmNombre').value.trim() || 'Mapa', p = centro; abre('<h2>Creando tu mapa</h2><p id="cmTxt" role="status"></p><div class="vida"><i id="cmBar" style="width:8%"></i></div>');
     try {
       const m = await Mapas.crea(nombre, p, r, t => { di(t); const n = t.match(/\d+/); if (n) $('cmBar').style.width = 8 + n[0] * .92 + '%'; });
-      G.mapas.push(m); cierra(); await usaMapa(m.id); entero = true;
+      G.mapas.push(m); guarda(); if (fin) return fin(m); cierra(); await usaMapa(m.id); entero = true;
       avisa(m.sinRed ? 'La foto aérea no ha llegado: mapa sencillo. Prueba a crearlo otra vez.' : !m.foto ? 'Aquí no hay foto aérea del IGN: mapa ilustrado.' : m.sinVec ? 'No han llegado los edificios y caminos. Revisa dónde caen las cajas.' : 'Toca el mapa para acercarte o verlo entero.', 7000);
-    } catch { abre('<h2>No ha podido ser</h2><p>No he podido descargar la zona. Comprueba la conexión y prueba otra vez.</p><div class="pie"><button class="ok" id="cmOtra">Reintentar</button></div>'); $('cmOtra').onclick = () => { creaMapa(); }; }
+    } catch { abre('<h2>No ha podido ser</h2><p>No he podido descargar la zona. Comprueba la conexión y prueba otra vez.</p><div class="pie"><button class="ok" id="cmOtra">Reintentar</button></div>'); $('cmOtra').onclick = () => creaMapa(fin); }
   };
 }
-$('bMapas').onclick = () => listaMapas();
+$('bMapas').onclick = () => enSala() ? ranking() : listaMapas();
 /* ---------- Combate ---------- */
 // Cada turno, una pieza por bando. La que pierde queda fuera; gana quien conserve alguna.
 let B = null, ocupado = false, audio;
@@ -417,22 +436,25 @@ function piensa() {
   const m = vivas(B.mio), l = vivas(B.riv); if (Math.random() < .35) return elige(l);
   return l.map(x => [m.reduce((s, y) => s + duelo(x.p, y.p), 0) / m.length + Math.random() * .7, x]).sort((a, b) => b[0] - a[0])[0][1];
 }
+function campo() {
+  $('combate').hidden = false; $('cuenta').hidden = true; palo = [0, 0]; bolita.style.transform = ''; const e = $('fondo').parentElement; Pintor.escena($('fondo'), e.clientWidth, e.clientHeight, Math.min(devicePixelRatio || 1, 2));
+  $('bRival').innerHTML = $('bMio').innerHTML = ''; pip(330, 440, 550);
+}
 function compite() {
   if (!G.seis.length) { avisa('Tu equipo está vacío. Mete alguna pieza en «Equipo».'); return; }
   B = { mio: [...G.seis].sort(orden).map(p => ({ p, fuera: false })), riv: rival().sort((a, b) => orden(a.p, b.p)), nombre: elige(['Don Cartón', 'La Tijeras', 'Pedrusca', 'Papelón', 'Tía Grapa', 'El Cantos']) };
-  $('combate').hidden = false; palo = [0, 0]; bolita.style.transform = ''; const e = $('fondo').parentElement; Pintor.escena($('fondo'), e.clientWidth, e.clientHeight, Math.min(devicePixelRatio || 1, 2));
-  $('bRival').innerHTML = $('bMio').innerHTML = ''; pip(330, 440, 550); turno(`${B.nombre} quiere jugar. ¿Qué sacas?`);
+  campo(); turno(`${B.nombre} quiere jugar. ¿Qué sacas?`);
 }
 function pintaEquipos() {
-  $('fRival').innerHTML = `${B.nombre}<div class="mini">${B.riv.map(x => `<span class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</span>`).join('')}</div>`;
+  $('fRival').innerHTML = `${esc(B.nombre)}<div class="mini">${B.riv.map(x => `<span class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</span>`).join('')}</div>`;
   $('acciones').innerHTML = `<div class="seis">${B.mio.map((x, i) => `<button data-i="${i}" ${x.fuera || ocupado ? 'disabled' : ''} class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</button>`).join('')}</div><button id="deja" ${ocupado ? 'disabled' : ''}>Abandonar</button>`;
-  $('acciones').querySelectorAll('[data-i]').forEach(b => b.onclick = () => juega(B.mio[+b.dataset.i])); $('deja').onclick = sale;
+  $('acciones').querySelectorAll('[data-i]').forEach(b => b.onclick = () => (B.saca || juega)(B.mio[+b.dataset.i])); $('deja').onclick = B.deja || sale;
 }
 const sale = () => { B = null; ocupado = false; $('combate').hidden = true; };
 function turno(t) { ocupado = false; B.el = piensa(); $('texto').textContent = t; pintaEquipos(); }
-async function juega(x) {
-  if (ocupado || x.fuera) return; ocupado = true;
-  const y = B.el, [a, b] = [$('bMio'), $('bRival')]; pintaEquipos();
+// Un choque de piezas, con su animación. Devuelve la frase del resultado.
+async function choca(x, y) {
+  const [a, b] = [$('bMio'), $('bRival')]; pintaEquipos();
   a.className = 'bicho b2 entra'; b.className = 'bicho b1 entra'; a.innerHTML = ficha(x.p); b.innerHTML = ficha(y.p);
   $('texto').textContent = `${nombre(x.p)} contra ${nombre(y.p)}…`; pip(262, 262, 392); await espera(1100);
   a.style.setProperty('--d', '45px'); b.style.setProperty('--d', '-45px'); a.classList.replace('entra', 'pega'); b.classList.replace('entra', 'pega'); navigator.vibrate?.(60); await espera(320);
@@ -442,13 +464,14 @@ async function juega(x) {
   const t = !r ? 'Iguales: caen las dos.' : igual ? `Gana el nivel ${nivelDe(g)}. ${r > 0 ? '¡Punto para ti!' : `Punto para ${B.nombre}.`}` : `${TIPOS[tipoDe(g)].n} ${TIPOS[tipoDe(g)].verbo} ${TIPOS[tipoDe(p)].n.toLowerCase()}. ${r > 0 ? '¡Punto para ti!' : `Punto para ${B.nombre}.`}`;
   $('texto').textContent = t; pintaEquipos(); await espera(1300);
   a.classList.add('fuera'); b.classList.add('fuera'); await espera(400); a.innerHTML = b.innerHTML = ''; // el ganador también se retira: cada turno empieza de cero
+  return t;
+}
+async function juega(x) {
+  if (ocupado || x.fuera) return; ocupado = true;
+  const t = await choca(x, B.el);
   const m = vivas(B.mio).length, n = vivas(B.riv).length; if (m && n) return turno(`${t} ¿Qué sacas ahora?`);
   if (m) { G.victorias++; guarda(); pip(523, 659, 784, 1047); navigator.vibrate?.([60, 40, 60, 40, 200]); }
   $('texto').textContent = m ? `¡Has ganado a ${B.nombre}!` : n ? `Gana ${B.nombre}. Tus piezas siguen siendo tuyas.` : 'Empate: no queda nadie en pie.';
   $('acciones').innerHTML = '<button id="deja">Volver al mapa</button><button class="ok" id="otra">Otro combate</button>'; $('deja').onclick = sale; $('otra').onclick = () => { ocupado = false; compite(); };
 }
-$('bCompite').onclick = compite;
-
-usaMapa(G.actual); ponCasa(); if (!G.piezas) inicio(); else if (!G.mapas.length) listaMapas();
-requestAnimationFrame(cuadro);
-}
+$('bCompite').onclick = () => enSala() ? retar() : compite();

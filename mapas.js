@@ -169,6 +169,12 @@ const Mapas = {
     for (let d = 0; d < m.r; d += 1) for (let a = 0; a < 12; a++) { const p = [c[0] + Math.cos(a * .5236) * d, c[1] + Math.sin(a * .5236) * d]; if (dentro(p, lim) && !m.edif.some(e => dentro(p, e) || dist(p, borde(p, e)) < 1.5) && !enAgua(p, m.agua)) return p; }
     return c;
   },
+  // Foto de un mapa que nos ha pasado otro: cada móvil se la baja y la guarda.
+  async bajaFoto(m, avisa) {
+    const cv = await this.pinta(await createImageBitmap(await this.baja(this.url(m.origen, m.r, Math.min(1600, Math.round(2 * m.r / .16))), 'blob', 45000)), avisa);
+    await this.fotos('put', m.id, await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .88))).catch(() => {});
+    return cv;
+  },
   async crea(nombre, origen, r, avisa) {
     avisa('Descargando la zona…');
     const px = Math.min(1600, Math.round(2 * r / .16));

@@ -10,9 +10,8 @@
 </head>
 <body>
 <canvas id="mapa" aria-label="Mapa del terreno"></canvas>
-<header><b>Maleza</b><span id="senal" role="status">Sin GPS</span></header>
-<div id="oro" hidden></div>
-<p id="aviso" role="status"></p>
+<header><b id="titulo">Maleza</b><span id="senal" role="status">Sin GPS</span></header>
+<div id="chips"><div id="oro" hidden></div><div id="enfria" hidden></div><p id="aviso" role="status"></p></div>
 <div id="joy" hidden><i></i></div>
 <small id="credito" hidden>PNOA CC-BY 4.0 scne.es · OpenFreeMap © OpenMapTiles · © OpenStreetMap</small>
 <nav id="barra">
@@ -35,7 +34,7 @@
   <div class="escena">
     <canvas id="fondo" aria-hidden="true"></canvas>
     <div class="ficha f1" id="fRival"></div><div class="bicho b1" id="bRival"></div>
-    <div class="bicho b2" id="bMio"></div>
+    <div class="bicho b2" id="bMio"></div><b id="cuenta" hidden></b>
   </div>
   <div class="panel">
     <p id="texto" aria-live="polite"></p>
@@ -43,9 +42,13 @@
   </div>
 </section>
 <section id="hoja" hidden><div id="hojaIn"></div></section>
+<div id="reto" role="alertdialog" aria-live="assertive" hidden></div>
 <script src="mapas.js"></script>
 <script src="pintor.js"></script>
 <script src="piezas.js"></script>
+<script src="red.js"></script>
+<script src="sala.js"></script>
 <script src="juego.js"></script>
+<script src="grupo.js"></script>
 </body>
 </html>
