@@ -13,47 +13,37 @@ const CASA = P([[652,568],[832,632],[778,790],[735,770],[720,735],[602,690]]);
 const EDIFICIOS = [P([[760,280],[845,325],[825,362],[738,322]]), P([[950,660],[1110,715],[1075,960],[945,890]]), P([[540,0],[700,0],[670,100],[530,60]])];
 const CAMINOS = [P([[790,-60],[765,0],[700,220],[640,300],[670,390]]), P([[-100,880],[0,810],[250,600],[520,410],[610,420],[560,600],[480,780],[400,1000],[380,1200]]), P([[1020,1200],[1160,900],[1210,710]])];
 const ARBOLES = [[410,130,55],[540,250,70],[610,140,55],[285,395,42],[190,720,60],[820,900,95],[1155,120,42],[1040,420,70],[960,480,45],[870,165,55],[770,200,38],[890,690,42],[1290,880,60],[590,810,48],[430,680,48],[900,320,22],[850,440,26],[770,495,24],[610,20,0]].map(([x, y, r]) => [...P([[x, y]])[0], r * ESCALA]);
-const HIERBA = [P([[712,335],[735,300],[830,365],[935,325],[912,425],[685,415]]), P([[668,440],[765,440],[755,558],[632,552]]), P([[795,440],[910,440],[882,555],[785,558]])];
+
 
 /* ---------- Partida (solo en este móvil) ---------- */
 const CLAVE = 'maleza1';
-let G = { equipo: [], activo: 0, vistos: {}, zonas: null, origen: null, mapas: [], actual: 0 };
+let G = { piezas: null, seis: [], victorias: 0, cajas: null, origen: null, mapas: [], actual: 0 };
 try { G = { ...G, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch {}
 const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(G)); } catch {} };
-G.equipo.forEach(b => b.e = ANTES[b.e] || b.e);
-for (const k in ANTES) if (G.vistos[k]) { G.vistos[ANTES[k]] = Math.max(G.vistos[ANTES[k]] || 0, G.vistos[k]); delete G.vistos[k]; }
 // Mapa activo. El primero, dibujado a mano, es el 0; los demás salen de «Crear mapa».
 let D; // el propio G hace de mapa 0
 let limite, foto = null, cuadroP = null;
-const zonas = () => D.zonas || HIERBA;
+const cajas = () => (D.cajas || []).filter(k => k.t < Date.now()); // las recogidas vuelven al rato, en otro sitio
 const generado = () => D !== G;
 const edificios = () => generado() ? D.edif : [CASA, ...EDIFICIOS];
-const refugio = p => generado() ? dist(p, D.camp) < 3.5 : dist(p, borde(p, CASA)) < 2;
-const nomRefugio = () => generado() ? 'junto al campamento' : 'junto a la casa';
-const vidaMax = b => 20 + b.nv * 5 + ESPECIES[b.e].vida * 2;
-const nuevo = (e, nv) => { const b = { e, nv, xp: 0 }; b.v = vidaMax(b); return b; };
-const mio = () => G.equipo[G.activo];
+// El mapa 0 no tiene los mismos datos que los generados: aquí se le da la misma forma.
+const terreno = () => generado() ? D : { r: 25, lim: PARCELA, edif: [CASA, EDIFICIOS[0]], caminos: [], agua: [] };
+const reparte = () => { D.cajas = Mapas.sitios(terreno(), foto, Mapas.cuantas(terreno()), [yo, ...(generado() ? [D.camp] : [])]); guarda(); };
+const VUELVE = 5 * 60e3;
 
 /* ---------- Estado del mapa ---------- */
 let modo = 'casa', vista = 'mapa'; // vista: mapa | editar | calibrar
-let yo = [0, 0], pinta = [0, 0], ancla = [0, 0], entero = false, pasos = 0, meta = az(5, 9);
+let yo = [0, 0], pinta = [0, 0], entero = false;
 let lejos = false, puntoCal = null, trazo = null, vigia = null, ultima = null, primera = true, prec = 0, calibrando = false;
 const libre = () => vista === 'mapa' && $('combate').hidden && $('hoja').hidden;
 let tAviso;
 function avisa(t, ms = 3500) { $('aviso').textContent = t; clearTimeout(tAviso); if (ms) tAviso = setTimeout(() => $('aviso').textContent = '', ms); }
 
-function mueve(p, umbral) {
+function mueve(p) {
   yo = p;
-  const d = dist(p, ancla);
-  if (d < umbral) return; // el baileo del GPS no cuenta como andar
-  ancla = [...p];
-  if (!libre() || lejos || !mio()) return;
-  if (refugio(p) && G.equipo.some(b => b.v < vidaMax(b))) {
-    G.equipo.forEach(b => b.v = vidaMax(b)); guarda(); avisa(`Descanso ${nomRefugio()}: todos curados.`);
-  }
-  if (!zonas().some(z => dentro(p, z))) return;
-  pasos += Math.min(d, 6);
-  if (pasos >= meta) { pasos = 0; meta = az(5, 9); encuentro(); }
+  if (!libre() || lejos || !G.piezas) return;
+  const alcance = modo === 'gps' ? Math.max(4, Math.min(7, prec * .8)) : 1.8, k = cajas().find(k => dist([k.x, k.y], p) < alcance);
+  if (k) recoge(k);
 }
 
 /* ---------- GPS ---------- */
@@ -72,9 +62,8 @@ function lectura(pos) {
     if (lejos) avisa(`Estás a ${Math.round(d)} m del terreno. Acércate, o elige otro mapa.`); else p = q;
   } else lejos = false;
   const k = primera ? 1 : Math.max(.25, Math.min(.75, 1 - ac / 25));
-  if (primera) ancla = [...p];
   primera = false;
-  mueve([yo[0] + (p[0] - yo[0]) * k, yo[1] + (p[1] - yo[1]) * k], Math.max(1.5, Math.min(3.5, ac * .3)));
+  mueve([yo[0] + (p[0] - yo[0]) * k, yo[1] + (p[1] - yo[1]) * k]);
 }
 function falloGPS(e) {
   if (e.code === 1) { ponCasa(); avisa('Sin permiso de ubicación. Actívalo en los ajustes del navegador.', 7000); }
@@ -110,8 +99,8 @@ async function fijaCal() {
   for (const [a, b, c] of l) { const w = 1 / Math.max(c, 1) ** 2; s += w; la += a * w; lo += b * w; }
   la /= s; lo /= s;
   D.origen = [la + puntoCal[1] / M, lo - puntoCal[0] / (M * Math.cos(la * Math.PI / 180))];
-  guarda(); primera = true; yo = [...puntoCal]; ancla = [...yo]; verVista('mapa');
-  avisa('¡Listo! Camina por la hierba alta. Mira por dónde pisas.', 6000);
+  guarda(); primera = true; yo = [...puntoCal]; verVista('mapa');
+  avisa('¡Listo! Ve a por las cajas. Mira por dónde pisas.', 6000);
 }
 function verVista(v) {
   vista = v; trazo = null;
@@ -127,20 +116,8 @@ function mide() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; 
 addEventListener('resize', mide); mide();
 let semilla = 7; const rnd = () => (semilla = semilla * 16807 % 2147483647) / 2147483647;
 const matas = Array.from({ length: 260 }, () => [rnd() * 130 - 65, rnd() * 100 - 50, .3 + rnd() * .7]).filter(m => !dentro(m, PARCELA));
-let briznas = [];
-function siembra() {
-  semilla = 99; briznas = [];
-  for (const z of zonas()) {
-    const xs = z.map(p => p[0]), ys = z.map(p => p[1]);
-    for (let y = Math.min(...ys); y < Math.max(...ys); y += .75) for (let x = Math.min(...xs); x < Math.max(...xs); x += .75) {
-      const q = [x + rnd() * .5, y + rnd() * .5]; if (dentro(q, z) && !edificios().some(e => dentro(q, e))) briznas.push([...q, rnd()]);
-    }
-  }
-  briznas.sort((a, b) => a[1] - b[1]);
-}
 const camino = (pts, cierra = true) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (cierra) c.closePath(); };
 const bola = (x, y, r, f) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = f; c.fill(); };
-const mata = ([x, y, z], t) => Pintor.brizna(c, x, y, z, quieto ? 0 : Math.sin(t / 500 + x) * .15);
 const TEJAS = PALETA.tejas, COPAS = ARBOLES.map(([x, y]) => PALETA.copas[Pintor.azar(x, y) * 3 | 0]);
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let antes = 0;
@@ -150,7 +127,7 @@ function cuadro(t) {
   if (!$('combate').hidden) return;
   if (modo === 'casa' && libre()) {
     const [jx, jy] = mando(), vel = generado() ? 5 : 3.2;
-    if (jx || jy) { const p = [yo[0] + jx * vel * dt, yo[1] + jy * vel * dt]; if (dentro(p, limite) && (!edificios().some(e => dentro(p, e)) || edificios().some(e => dentro(yo, e)))) mueve(p, .3); }
+    if (jx || jy) { const p = [yo[0] + jx * vel * dt, yo[1] + jy * vel * dt]; if (dentro(p, limite) && (!edificios().some(e => dentro(p, e)) || edificios().some(e => dentro(yo, e)))) mueve(p); }
   }
   const f = Math.min(1, dt * (modo === 'gps' ? 4 : 20)); pinta[0] += (yo[0] - pinta[0]) * f; pinta[1] += (yo[1] - pinta[1]) * f;
   const todo = vista !== 'mapa' || entero, [mx, my, mw, mh] = marco, z = todo ? Math.min(W / (mw + 6), (H - 240) / (mh + 6)) : zJuego();
@@ -163,17 +140,16 @@ function cuadro(t) {
   for (const l of CAMINOS) { camino(l, false); for (const [q, w] of [['#a5824c', 4.4], ['#f8e6bd', 4.1], [PALETA.senda, 3.6]]) { c.strokeStyle = q; c.lineWidth = w; c.stroke(); } }
   camino(PARCELA); c.fillStyle = '#e6c78e'; c.fill(); Pintor.textura(c, -90, -70, 180, 140, 9); camino(PARCELA); c.strokeStyle = TINTA; c.lineWidth = .55; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .25; c.stroke();
   }
-  for (const p of zonas()) { c.save(); c.translate(.2, .3); camino(p); c.fillStyle = SOMBRA; c.fill(); c.restore(); camino(p); c.fillStyle = '#5a8f36'; c.fill(); c.strokeStyle = '#27421f'; c.lineWidth = .16; c.stroke(); }
   if (generado()) campamento(t); else { for (const e of [...EDIFICIOS, CASA]) Pintor.sombraCasa(c, e); EDIFICIOS.forEach((e, i) => Pintor.casa(c, e, TEJAS[[2, 1, 2][i]])); Pintor.casa(c, CASA, TEJAS[0]); }
   let yoPintado = vista !== 'mapa' && !(modo === 'gps' && D.origen);
-  const vx = W / 2 / cam.z + 1.5, vy = H / 2 / cam.z + 1.5;
-  for (const b of briznas) { if (!yoPintado && b[1] > pinta[1]) { jugador(t); yoPintado = true; } if (Math.abs(b[0] - cam.x) < vx && Math.abs(b[1] - cam.y) < vy) mata(b, t); }
+  const kc = todo ? Math.max(1.1, 17 / cam.z) : 1.1; // en la vista completa, tamaño de icono
+  for (const k of cajas().sort((a, b) => a.y - b.y)) { if (!yoPintado && k.y > pinta[1]) { jugador(t); yoPintado = true; } Pintor.caja(c, k.x, k.y, kc, quieto ? 0 : t); }
   if (!yoPintado) jugador(t);
   if (!generado()) ARBOLES.forEach(([x, y, r], i) => r && Pintor.arbol(c, x, y, r, COPAS[i]));
   if (trazo?.length > 1) { camino(trazo, false); c.strokeStyle = '#d9482b'; c.lineWidth = .35; c.stroke(); }
   if (puntoCal && vista === 'calibrar') { bola(...puntoCal, 1.1, '#fff'); bola(...puntoCal, .75, '#d9482b'); }
   c.restore();
-  if (vista === 'mapa' && !entero && generado()) brujula();
+  if (vista === 'mapa' && !entero) brujula();
 }
 const zJuego = () => Math.max(16, Math.min(W, H) / 23);
 let marco = [0, 0, 26, 36];
@@ -194,16 +170,15 @@ function campamento(t) {
   const ll = (k, q) => { const a = x + 2.3, b = y + .7; c.beginPath(); c.moveTo(a - .55 * k, b); c.quadraticCurveTo(a - .6 * k, b - .8 * k, a + f, b - 1.7 * k - f); c.quadraticCurveTo(a + .65 * k, b - .8 * k, a + .55 * k, b); c.closePath(); c.fillStyle = q; c.fill(); };
   ll(1, '#f07a2a'); c.stroke(); ll(.6, '#ffd95a');
 }
-// Flecha hacia la hierba más cercana cuando no se ve en pantalla.
+// Flecha hacia la caja más cercana cuando no se ve en pantalla.
 function brujula() {
-  if (zonas().some(z => dentro(pinta, z))) return;
-  let q = null, d = 1e9; for (const z of zonas()) { const p = borde(pinta, z), e = dist(p, pinta); if (e < d) d = e, q = p; }
+  let q = null, d = 1e9; for (const k of cajas()) { const e = dist([k.x, k.y], pinta); if (e < d) d = e, q = [k.x, k.y]; }
   if (!q) return;
   const px = (q[0] - cam.x) * cam.z, py = (q[1] - cam.y) * cam.z; if (Math.abs(px) < W / 2 - 30 && Math.abs(py) < H / 2 - 150) return;
   const a = Math.atan2(py, px), k = Math.min((W / 2 - 42) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - 160) / Math.abs(Math.sin(a) || 1e-6)), x = W / 2 + Math.cos(a) * k, y = H / 2 + Math.sin(a) * k;
   c.save(); c.translate(x, y); c.fillStyle = '#fff4dc'; c.strokeStyle = TINTA; c.lineWidth = 3;
   c.beginPath(); c.arc(0, 0, 25, 0, 7); c.fill(); c.stroke();
-  c.save(); c.rotate(a); c.beginPath(); c.moveTo(37, 0); c.lineTo(24, -9); c.lineTo(24, 9); c.closePath(); c.fillStyle = '#66a13e'; c.fill(); c.stroke(); c.restore();
+  c.save(); c.rotate(a); c.beginPath(); c.moveTo(37, 0); c.lineTo(24, -9); c.lineTo(24, 9); c.closePath(); c.fillStyle = '#d39a5b'; c.fill(); c.stroke(); c.restore();
   c.fillStyle = TINTA; c.font = '800 14px Nunito,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.round(d) + ' m', 0, 1); c.restore();
 }
 function jugador(t) {
@@ -258,29 +233,30 @@ cv.onpointercancel = () => trazo = null;
 cv.onpointerup = () => {
   if (!trazo) return;
   const l = trazo; trazo = null;
-  const sup = area(l);
-  if (marcando) return ponLimite(l, sup);
-  if (l.length < 5) { const q = zonas().filter(z => !dentro(l[0], z)); if (q.length < zonas().length) { D.zonas = q; avisa('Zona borrada.'); } }
-  else if (sup < 12) return avisa('Demasiado pequeña para el GPS. Hazla más grande.');
-  else { D.zonas = [...zonas(), l]; avisa('Hierba plantada.'); }
-  guarda(); siembra();
+  if (marcando) return ponLimite(l, area(l));
+  if (l.length > 4) return avisa('Toca un punto para poner una caja, o una caja para quitarla.');
+  const p = l[0], q = D.cajas.filter(k => k.t < Date.now()).find(k => dist([k.x, k.y - .5], p) < 20 / cam.z);
+  if (q) { D.cajas = D.cajas.filter(k => k !== q); avisa('Caja quitada.'); }
+  else if (!dentro(p, limite)) return avisa('Ahí no: queda fuera del terreno.');
+  else { D.cajas.push({ x: +p[0].toFixed(2), y: +p[1].toFixed(2), t: 0 }); avisa('Caja puesta.'); }
+  guarda();
 };
 let marcando = false;
-const pistaEdit = () => avisa('Rodea una zona con el dedo para plantar. Toca una para borrarla.', 0);
-const replanta = () => { D.zonas = generado() ? Mapas.siembra(D, foto) : null; guarda(); siembra(); };
+const pistaEdit = () => avisa('Toca un punto para poner una caja, o una caja para quitarla.', 0);
+const replanta = reparte;
 function ponLimite(l, sup) {
   marcando = false; $('eLim').classList.remove('ok');
   if (l.length < 5) { delete D.lim; avisa('Límites quitados: vale todo el círculo.'); }
   else if (sup < 80) return avisa('Demasiado pequeño para el GPS. Márcalo más grande.');
-  else { D.lim = l.map(p => dist(p, [0, 0]) > D.r ? borde(p, circulo(D.r)) : p.map(v => +v.toFixed(2))); avisa('Límites marcados. La hierba sale solo dentro.'); }
+  else { D.lim = l.map(p => dist(p, [0, 0]) > D.r ? borde(p, circulo(D.r)) : p.map(v => +v.toFixed(2))); avisa('Límites marcados. Las cajas salen solo dentro.'); }
   limite = D.lim || circulo(D.r);
   D.camp = Mapas.hueco(D, dentro(D.camp, limite) ? D.camp : limite.reduce((s, p) => [s[0] + p[0] / limite.length, s[1] + p[1] / limite.length], [0, 0]));
-  if (modo === 'casa' && !dentro(yo, limite)) { yo = [...D.camp]; ancla = [...yo]; }
+  if (modo === 'casa' && !dentro(yo, limite)) { yo = [...D.camp]; }
   encuadra(); replanta();
-  if (!D.zonas.length) avisa('No he encontrado sitio libre para la hierba. Plántala tú con el dedo.', 6000);
+  if (!D.cajas.length) avisa('No he encontrado sitio libre para las cajas. Ponlas tú con el dedo.', 6000);
 }
-$('bZonas').onclick = () => { marcando = false; $('eLim').classList.remove('ok'); $('eLim').hidden = !generado(); verVista('editar'); pistaEdit(); };
-$('eBorrar').onclick = () => { D.zonas = []; guarda(); siembra(); };
+const editar = () => { marcando = false; $('eLim').classList.remove('ok'); $('eLim').hidden = !generado(); verVista('editar'); pistaEdit(); };
+$('eBorrar').onclick = () => { D.cajas = []; guarda(); };
 $('eReset').onclick = replanta;
 $('eLim').onclick = () => { marcando = !marcando; $('eLim').classList.toggle('ok', marcando); if (marcando) avisa('Rodea tu terreno con el dedo. Toca sin arrastrar para quitar los límites.', 0); else pistaEdit(); };
 $('eListo').onclick = () => verVista('mapa');
@@ -291,17 +267,39 @@ $('cSi').onclick = fijaCal;
 /* ---------- Hojas ---------- */
 function abre(h) { $('hojaIn').innerHTML = h; $('hoja').hidden = false; $('hoja').scrollTop = 0; }
 const cierra = () => $('hoja').hidden = true;
-const tipo = e => `<span class="tipo ${ESPECIES[e].t}">${ESPECIES[e].t}</span>`;
 function inicio() {
-  abre(`<h2>Algo se mueve en la maleza</h2><p>Camina por la hierba alta de tu terreno, encuentra criaturas y gánate su confianza. ¿Quién te acompaña?</p><div class="lista">${['ascuruga', 'lotocroa', 'nutrial'].map(e => `<button data-e="${e}">${ESPECIES[e].s}${ESPECIES[e].n}<br>${tipo(e)}</button>`).join('')}</div><p>Brasa vence a Tierra, Tierra a Marea y Marea a Brasa. Hay dos tipos más ahí fuera.</p>`);
-  $('hojaIn').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { G.equipo = [nuevo(b.dataset.e, 3)]; G.activo = 0; G.vistos[b.dataset.e] = 2; guarda(); listaMapas(); });
+  abre(`<h2>Piedra, papel o caja</h2><p>Hay cajas de cartón repartidas por el mapa. Ve andando hasta ellas, ábrelas y a ver qué te sale.</p><div class="lista tres">${Object.keys(TIPOS).map(t => `<div>${ficha(t + 1)}${TIPOS[t].n}</div>`).join('')}</div><p>Para empezar te llevas una de cada. Con ellas haces un equipo de hasta seis y compites.</p><div class="pie"><button class="ok" id="empieza">Empezar</button></div>`);
+  $('empieza').onclick = () => { G.piezas = { piedra1: 1, papel1: 1, tijera1: 1 }; G.seis = ['piedra1', 'papel1', 'tijera1']; guarda(); listaMapas(); };
 }
-function cuaderno() {
-  const n = Object.values(G.vistos).filter(v => v === 2).length;
-  abre(`<h2>Cuaderno</h2><p>${n} de ${Object.keys(ESPECIES).length} especies amigas. Toca a quien quieras llevar delante.</p><div class="lista">${G.equipo.map((b, i) => `<button data-i="${i}" class="${i === G.activo ? 'act' : ''}">${ESPECIES[b.e].s}${ESPECIES[b.e].n} nv. ${b.nv}<br>${tipo(b.e)} ${b.v}/${vidaMax(b)}</button>`).join('')}</div><p>Para curar a todos, descansa ${nomRefugio()}.</p><h2>Especies</h2><div class="lista">${Object.entries(ESPECIES).map(([k, e]) => `<button data-k="${k}" class="${G.vistos[k] ? '' : 'no'}">${e.s}${G.vistos[k] ? e.n : '¿?'}</button>`).join('')}</div><p id="dato"></p><div class="pie">${modo === 'gps' ? '<button id="reCal">Volver a calibrar el GPS</button>' : ''}<button class="ok" id="cerrar">Volver al mapa</button></div>`);
-  $('hojaIn').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { G.activo = +b.dataset.i; guarda(); const y = $('hoja').scrollTop; cuaderno(); $('hoja').scrollTop = y; });
-  $('hojaIn').querySelectorAll('[data-k]').forEach(b => b.onclick = () => $('dato').textContent = G.vistos[b.dataset.k] ? `${ESPECIES[b.dataset.k].d} ${ESPECIES[b.dataset.k].t}: fuerte contra ${VENCE[ESPECIES[b.dataset.k].t].join(' y ')}.` : 'Aún no la has visto.');
+const orden = (a, b) => nivelDe(b) - nivelDe(a) || a.localeCompare(b);
+function equipo() {
+  const libres = p => G.piezas[p] - G.seis.filter(q => q === p).length, total = Object.values(G.piezas).reduce((a, b) => a + b, 0);
+  abre(`<h2>Tu equipo</h2><p>Toca una pieza para sacarla o meterla. Caben seis.</p><div class="seis">${Array.from({ length: 6 }, (_, i) => G.seis[i] ? `<button data-q="${i}">${ficha(G.seis[i])}</button>` : '<span class="hueco"></span>').join('')}</div>
+    <h2>Tus piezas (${total})</h2><div class="lista piezas">${Object.keys(G.piezas).sort(orden).map(p => `<button data-p="${p}" ${libres(p) && G.seis.length < 6 ? '' : 'disabled'}>${ficha(p)}<small>${TIPOS[tipoDe(p)].n}<br>${libres(p) ? `${libres(p)} libre${libres(p) > 1 ? 's' : ''}` : 'en el equipo'}</small></button>`).join('')}</div>
+    <p class="nota">En cada caja, los tres tipos salen por igual. Nivel: ${PROB.map((x, i) => `${i + 1} (${x} %)`).join(', ')}.${G.victorias ? ` Combates ganados: ${G.victorias}.` : ''}</p>
+    <div class="pie">${modo === 'gps' ? '<button id="reCal">Volver a calibrar el GPS</button>' : ''}<button class="ok" id="cerrar">Volver al mapa</button></div>`);
+  const otra = () => { guarda(); const y = $('hoja').scrollTop; equipo(); $('hoja').scrollTop = y; };
+  $('hojaIn').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { G.seis.splice(+b.dataset.q, 1); otra(); });
+  $('hojaIn').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { G.seis.push(b.dataset.p); otra(); });
   $('cerrar').onclick = cierra; if ($('reCal')) $('reCal').onclick = () => { cierra(); calibra(); };
+}
+$('bEquipo').onclick = equipo;
+
+/* ---------- Abrir una caja ---------- */
+function recoge(k) {
+  // Se guarda antes de la animación: si cierras a medias, la pieza ya es tuya.
+  const p = sorteo(), nueva = !G.piezas[p], entra = G.seis.length < 6;
+  G.piezas[p] = (G.piezas[p] || 0) + 1; if (entra) G.seis.push(p);
+  const otra = Mapas.sitios(terreno(), foto, 1, [yo, ...D.cajas.filter(q => q !== k).map(q => [q.x, q.y])])[0] || { x: k.x, y: k.y };
+  D.cajas = D.cajas.filter(q => q !== k); D.cajas.push({ ...otra, t: Date.now() + VUELVE }); guarda();
+  palo = [0, 0]; bolita.style.transform = ''; navigator.vibrate?.([60, 40, 60]); pip(330, 440);
+  abre(`<div class="abrir"><h2>¡Una caja!</h2><button id="cajon" aria-label="Abrir la caja">${CAJA_SVG}</button><p>Tócala para abrirla</p></div>`);
+  $('cajon').onclick = async () => {
+    $('cajon').onclick = null; $('cajon').classList.add('tiembla'); pip(180, 180, 220, 220); navigator.vibrate?.([30, 50, 30, 50, 30]); await espera(quieto ? 100 : 800);
+    const nv = nivelDe(p); pip(...[523, 659, 784, 988, 1319].slice(0, nv + 1)); navigator.vibrate?.(60 * nv);
+    abre(`<div class="abrir premio n${nv}"><h2>${nombre(p)}</h2><div class="sale">${ficha(p)}</div><p>${nueva ? '¡Nueva! ' : `Ya tienes ${G.piezas[p]}. `}${entra ? 'Se une a tu equipo.' : 'Guardada con tus piezas.'}</p><div class="pie"><button class="ok" id="sigue">Seguir</button></div></div>`);
+    $('sigue').onclick = () => { cierra(); const n = cajas().length; avisa(n ? `Queda${n > 1 ? 'n' : ''} ${n} caja${n > 1 ? 's' : ''} en el mapa.` : 'No quedan cajas. En unos minutos aparecerán más.'); };
+  };
 }
 
 /* ---------- Mapas ---------- */
@@ -309,17 +307,18 @@ const esc = t => String(t).replace(/[&<>"']/g, x => `&#${x.charCodeAt()};`);
 async function usaMapa(id) {
   D = G.mapas.find(m => m.id === id) || G; G.actual = generado() ? D.id : 0; guarda();
   foto = cuadroP = null; limite = generado() ? D.lim || circulo(D.r) : PARCELA; encuadra();
-  yo = generado() ? Mapas.hueco(D, [D.camp[0] + 1, D.camp[1] + 3]) : P([[715, 425]])[0]; pinta = [...yo]; ancla = [...yo]; cam.x = yo[0]; cam.y = yo[1]; entero = false; primera = true; lejos = false; pasos = 0;
-  $('eReset').textContent = generado() ? 'Repartir otra vez' : 'Las de fábrica'; $('credito').hidden = !generado(); siembra();
+  yo = generado() ? Mapas.hueco(D, [D.camp[0] + 1, D.camp[1] + 3]) : P([[715, 425]])[0]; pinta = [...yo]; cam.x = yo[0]; cam.y = yo[1]; entero = false; primera = true; lejos = false;
+  $('credito').hidden = !generado();
   if (generado() && D.foto) { const m = D; try { const b = await Mapas.fotos('get', m.id), i = b && await createImageBitmap(b); if (D === m) foto = i || null; } catch {} if (D !== m) return; if (!foto) avisa('No encuentro la foto de este mapa. Créalo otra vez para recuperarla.', 6000); }
   if (generado()) { const m = D, t = $('aviso').textContent; if (!t) avisa('Dibujando el mapa…', 0); await espera(50); if (D !== m) return; if (!t) avisa('', 0); }
   if (generado()) cuadroP = Pintor.prepara(D, foto, Math.min(40, zJuego() * Math.min(devicePixelRatio || 1, 2)));
+  if (!D.cajas) reparte();
   if (modo === 'gps' && !D.origen) calibra();
 }
 function listaMapas() {
   const fila = (id, n, d) => `<button data-m="${id}" class="fila ${id === G.actual ? 'act' : ''}"><b>${n}</b><small>${d}</small></button>`;
-  abre(`<h2>¿Dónde jugamos?</h2><p>Crea un mapa del sitio en el que estás, con su foto aérea y hierba alta repartida.</p><div class="pie"><button class="ok" id="crear">Crear mapa</button>${G.mapas.map(m => fila(m.id, esc(m.nombre), `${m.r} m de radio`)).join('')}${fila(0, 'Mi parcela', 'El primer mapa, dibujado a mano')}${generado() ? '<button id="borraMapa">Borrar el mapa actual</button>' : ''}</div>`);
-  $('crear').onclick = creaMapa;
+  abre(`<h2>¿Dónde jugamos?</h2><p>Crea un mapa del sitio en el que estás, pintado sobre su foto aérea y con cajas repartidas.</p><div class="pie"><button class="ok" id="crear">Crear mapa</button>${G.mapas.map(m => fila(m.id, esc(m.nombre), `${m.r} m de radio`)).join('')}${fila(0, 'Mi parcela', 'El primer mapa, dibujado a mano')}<button id="edita">Editar las cajas de este mapa</button>${generado() ? '<button id="borraMapa">Borrar el mapa actual</button>' : ''}</div>`);
+  $('crear').onclick = creaMapa; $('edita').onclick = () => { cierra(); editar(); };
   $('hojaIn').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { cierra(); usaMapa(+b.dataset.m); });
   if ($('borraMapa')) $('borraMapa').onclick = e => {
     if (!e.target.dataset.seguro) { e.target.dataset.seguro = 1; e.target.textContent = `¿Seguro? Toca otra vez para borrar «${D.nombre}»`; return; }
@@ -358,93 +357,56 @@ function creaMapa() {
     try {
       const m = await Mapas.crea(nombre, p, r, t => { di(t); const n = t.match(/\d+/); if (n) $('cmBar').style.width = 8 + n[0] * .92 + '%'; });
       G.mapas.push(m); cierra(); await usaMapa(m.id); entero = true;
-      avisa(m.sinRed ? 'La foto aérea no ha llegado: mapa sencillo. Prueba a crearlo otra vez.' : !m.foto ? 'Aquí no hay foto aérea del IGN: mapa ilustrado.' : m.sinVec ? 'No han llegado los edificios y caminos. Revisa dónde cae la hierba.' : 'Toca el mapa para acercarte o verlo entero.', 7000);
+      avisa(m.sinRed ? 'La foto aérea no ha llegado: mapa sencillo. Prueba a crearlo otra vez.' : !m.foto ? 'Aquí no hay foto aérea del IGN: mapa ilustrado.' : m.sinVec ? 'No han llegado los edificios y caminos. Revisa dónde caen las cajas.' : 'Toca el mapa para acercarte o verlo entero.', 7000);
     } catch { abre('<h2>No ha podido ser</h2><p>No he podido descargar la zona. Comprueba la conexión y prueba otra vez.</p><div class="pie"><button class="ok" id="cmOtra">Reintentar</button></div>'); $('cmOtra').onclick = () => { creaMapa(); }; }
   };
 }
 $('bMapas').onclick = listaMapas;
-$('bCuaderno').onclick = cuaderno;
-
 /* ---------- Combate ---------- */
-let R, ocupado = false, audio;
+// Cada turno, una pieza por bando. La que pierde queda fuera; gana quien conserve alguna.
+let B = null, ocupado = false, audio;
 addEventListener('pointerdown', () => { try { audio ||= new AudioContext(); audio.resume(); } catch {} });
 function pip(...fs) { if (!audio) return; fs.forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .11; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .16); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .17); }); }
-const di = async (t, ms = 1000) => { $('texto').textContent = t; await espera(ms); };
-function fichas() {
-  for (const [id, b] of [['fRival', R], ['fMio', mio()]]) {
-    const m = vidaMax(b), q = Math.max(0, b.v) / m * 100;
-    if ($(id).dataset.k !== b.e + b.nv) { $(id).dataset.k = b.e + b.nv; $(id).innerHTML = `${ESPECIES[b.e].n} nv. ${b.nv} ${tipo(b.e)}<div class="vida"><i></i></div>`; }
-    const i = $(id).querySelector('i'); i.style.width = q + '%'; i.className = q < 30 ? 'mal' : '';
-  }
+const vivas = l => l.filter(x => !x.fuera);
+function rival() { // tantas piezas como tú y niveles parecidos
+  return G.seis.map(p => ({ p: elige(Object.keys(TIPOS)) + Math.max(1, Math.min(NIVELES, nivelDe(p) + elige([-1, 0, 0, 0, 1]))), fuera: false }));
 }
-function encuentro() {
-  const raro = Math.random() < .1, e = elige(Object.keys(ESPECIES).filter(k => !!ESPECIES[k].raro === raro));
-  if (mio().v <= 0) { const i = G.equipo.findIndex(b => b.v > 0); if (i < 0) return avisa('Tu equipo está agotado. Descansa ' + nomRefugio() + '.'); G.activo = i; }
-  R = nuevo(e, Math.max(2, mio().nv + elige([-1, -1, 0, 0, 1]) + (raro ? 1 : 0)));
-  G.vistos[e] ||= 1; guarda(); palo = [0, 0]; bolita.style.transform = '';
-  $('bRival').className = 'bicho b1'; $('bMio').className = 'bicho b2'; $('bRival').innerHTML = ESPECIES[e].s; $('bMio').innerHTML = ESPECIES[mio().e].s;
-  $('combate').hidden = false; ocupado = false; fichas(); { const b = $('fondo').parentElement; Pintor.escena($('fondo'), b.clientWidth, b.clientHeight, Math.min(devicePixelRatio || 1, 2)); } navigator.vibrate?.([80, 60, 160]); pip(330, 440, 330, 550);
-  menu(`¡${ESPECIES[e].n} sale de la hierba!`);
+// La máquina elige antes que tú, mirando solo lo que está a la vista: qué os queda a cada uno.
+function piensa() {
+  const m = vivas(B.mio), l = vivas(B.riv); if (Math.random() < .35) return elige(l);
+  return l.map(x => [m.reduce((s, y) => s + duelo(x.p, y.p), 0) / m.length + Math.random() * .7, x]).sort((a, b) => b[0] - a[0])[0][1];
 }
-function menu(t) {
-  $('texto').textContent = t;
-  $('acciones').innerHTML = `<button data-a="golpe">Empujón<small>Seguro</small></button><button data-a="esp">${ESPECIES[mio().e].esp}<small>Fuerte, puede fallar</small></button><button data-a="cen" class="ok">Tocar cencerro<small>Hacer amistad</small></button><button data-a="huir">Marcharse</button>`;
-  $('acciones').querySelectorAll('button').forEach(b => b.onclick = () => turno(b.dataset.a));
+function compite() {
+  if (!G.seis.length) { avisa('Tu equipo está vacío. Mete alguna pieza en «Equipo».'); return; }
+  B = { mio: [...G.seis].sort(orden).map(p => ({ p, fuera: false })), riv: rival().sort((a, b) => orden(a.p, b.p)), nombre: elige(['Don Cartón', 'La Tijeras', 'Pedrusca', 'Papelón', 'Tía Grapa', 'El Cantos']) };
+  $('combate').hidden = false; palo = [0, 0]; bolita.style.transform = ''; const e = $('fondo').parentElement; Pintor.escena($('fondo'), e.clientWidth, e.clientHeight, Math.min(devicePixelRatio || 1, 2));
+  $('bRival').innerHTML = $('bMio').innerHTML = ''; pip(330, 440, 550); turno(`${B.nombre} quiere jugar. ¿Qué sacas?`);
 }
-async function ataca(a, b, esp, aId, bId) {
-  const ea = ESPECIES[a.e], eb = ESPECIES[b.e];
-  await di(`${ea.n} usa ${esp ? ea.esp : 'Empujón'}.`, 650);
-  $(aId).style.setProperty('--d', aId === 'bMio' ? '40px' : '-40px'); $(aId).classList.add('pega'); await espera(300); $(aId).classList.remove('pega');
-  if (esp && Math.random() > .78) return di('¡Ha fallado!', 800);
-  const m = !esp ? 1 : VENCE[ea.t].includes(eb.t) ? 1.5 : VENCE[eb.t].includes(ea.t) ? .7 : 1;
-  b.v = Math.max(0, b.v - Math.round((4 + a.nv * 1.1 + ea.atq) * (esp ? 1.5 : 1) * m * az(.85, 1.15)));
-  pip(m > 1 ? 220 : 160); navigator.vibrate?.(40); $(bId).classList.add('dano'); fichas(); await espera(400); $(bId).classList.remove('dano');
-  if (m !== 1) await di(m > 1 ? '¡Le ha dolido mucho!' : 'Apenas lo nota.', 800);
+function pintaEquipos() {
+  $('fRival').innerHTML = `${B.nombre}<div class="mini">${B.riv.map(x => `<span class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</span>`).join('')}</div>`;
+  $('acciones').innerHTML = `<div class="seis">${B.mio.map((x, i) => `<button data-i="${i}" ${x.fuera || ocupado ? 'disabled' : ''} class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</button>`).join('')}</div><button id="deja" ${ocupado ? 'disabled' : ''}>Abandonar</button>`;
+  $('acciones').querySelectorAll('[data-i]').forEach(b => b.onclick = () => juega(B.mio[+b.dataset.i])); $('deja').onclick = sale;
 }
-const sale = () => { guarda(); $('combate').hidden = true; ancla = [...yo]; ocupado = false; };
-async function turno(a) {
-  if (ocupado) return; ocupado = true;
-  $('acciones').innerHTML = '';
-  const yoB = mio();
-  if (a === 'huir') { await di('Te alejas sin hacer ruido.', 700); return sale(); }
-  if (a === 'cen') { if (await cencerro()) return amistad(); await di('Se asusta con el ruido.', 800); }
-  else {
-    await ataca(yoB, R, a === 'esp', 'bMio', 'bRival');
-    if (R.v <= 0) {
-      $('bRival').classList.add('fuera'); pip(440, 550, 660); await di(`${ESPECIES[R.e].n} vuelve a la maleza.`);
-      await experiencia(10 + R.nv * 4); return sale();
-    }
-  }
-  await ataca(R, yoB, Math.random() < .4, 'bRival', 'bMio');
-  if (yoB.v <= 0) {
-    $('bMio').classList.add('fuera'); await di(`${ESPECIES[yoB.e].n} está agotado.`);
-    const i = G.equipo.findIndex(b => b.v > 0);
-    if (i < 0) { await di(`Toca descansar ${nomRefugio()} para curar al equipo.`, 2000); return sale(); }
-    G.activo = i; $('bMio').innerHTML = ESPECIES[mio().e].s; $('bMio').className = 'bicho b2'; fichas(); await di(`¡Sale ${ESPECIES[mio().e].n}!`, 800);
-  }
-  guarda(); ocupado = false; menu('¿Qué haces?');
+const sale = () => { B = null; ocupado = false; $('combate').hidden = true; };
+function turno(t) { ocupado = false; B.el = piensa(); $('texto').textContent = t; pintaEquipos(); }
+async function juega(x) {
+  if (ocupado || x.fuera) return; ocupado = true;
+  const y = B.el, [a, b] = [$('bMio'), $('bRival')]; pintaEquipos();
+  a.className = 'bicho b2 entra'; b.className = 'bicho b1 entra'; a.innerHTML = ficha(x.p); b.innerHTML = ficha(y.p);
+  $('texto').textContent = `${nombre(x.p)} contra ${nombre(y.p)}…`; pip(262, 262, 392); await espera(1100);
+  a.style.setProperty('--d', '45px'); b.style.setProperty('--d', '-45px'); a.classList.replace('entra', 'pega'); b.classList.replace('entra', 'pega'); navigator.vibrate?.(60); await espera(320);
+  const r = duelo(x.p, y.p), igual = tipoDe(x.p) === tipoDe(y.p), [g, p] = r > 0 ? [x.p, y.p] : [y.p, x.p];
+  if (r <= 0) { x.fuera = true; a.classList.add('fuera'); } if (r >= 0) { y.fuera = true; b.classList.add('fuera'); }
+  pip(...(r > 0 ? [523, 659] : r < 0 ? [262, 196] : [330, 330]));
+  const t = !r ? 'Iguales: caen las dos.' : igual ? `Gana el nivel ${nivelDe(g)}. ${r > 0 ? '¡Punto para ti!' : `Punto para ${B.nombre}.`}` : `${TIPOS[tipoDe(g)].n} ${TIPOS[tipoDe(g)].verbo} ${TIPOS[tipoDe(p)].n.toLowerCase()}. ${r > 0 ? '¡Punto para ti!' : `Punto para ${B.nombre}.`}`;
+  $('texto').textContent = t; pintaEquipos(); await espera(1500);
+  const m = vivas(B.mio).length, n = vivas(B.riv).length; if (m && n) return turno(`${t} ¿Qué sacas ahora?`);
+  if (m) { G.victorias++; guarda(); pip(523, 659, 784, 1047); navigator.vibrate?.([60, 40, 60, 40, 200]); }
+  $('texto').textContent = m ? `¡Has ganado a ${B.nombre}!` : n ? `Gana ${B.nombre}. Tus piezas siguen siendo tuyas.` : 'Empate: no queda nadie en pie.';
+  $('acciones').innerHTML = '<button id="deja">Volver al mapa</button><button class="ok" id="otra">Otro combate</button>'; $('deja').onclick = sale; $('otra').onclick = () => { ocupado = false; compite(); };
 }
-async function experiencia(n) {
-  const b = mio(); b.xp += n; await di(`${ESPECIES[b.e].n} gana ${n} de experiencia.`);
-  while (b.xp >= b.nv * 12) { b.xp -= b.nv * 12; b.nv++; b.v = Math.min(vidaMax(b), b.v + 5); fichas(); pip(523, 659, 784); await di(`¡Sube al nivel ${b.nv}!`); }
-}
-// Cuanto más cansada está la criatura, más ancha es la franja verde.
-function cencerro() {
-  return new Promise(ok => {
-    $('texto').textContent = 'Toca el cencerro cuando la marca pase por la franja verde.';
-    const an = (12 + 40 * (1 - R.v / vidaMax(R))) * (ESPECIES[R.e].raro ? .65 : 1), ini = az(5, 95 - an);
-    $('acciones').innerHTML = `<div class="ritmo"><b style="left:${ini}%;width:${an}%"></b><i></i></div><button class="ok ancho" id="tolon">¡Tolón!</button>`;
-    const i = $('acciones').querySelector('i'), t0 = performance.now(); let x = 0, vivo = true;
-    (function f(t) { if (!vivo) return; const q = Math.max(0, t - t0) / 1000 % 2; x = (q < 1 ? q : 2 - q) * 100; i.style.left = x + '%'; requestAnimationFrame(f); })(t0);
-    $('tolon').onclick = async () => { if (!vivo) return; vivo = false; pip(700, 520); await espera(500); $('acciones').innerHTML = ''; ok(x >= ini - 1 && x <= ini + an + 1); };
-  });
-}
-async function amistad() {
-  $('bRival').classList.add('amigo'); pip(523, 659, 784, 1047); navigator.vibrate?.([60, 40, 60, 40, 200]);
-  const nueva = G.vistos[R.e] !== 2; G.vistos[R.e] = 2; G.equipo.push(R); guarda();
-  await di(`¡${ESPECIES[R.e].n} se une a ti!${nueva ? ' Especie nueva en el cuaderno.' : ''}`, 1700); await experiencia(6 + R.nv * 2); sale();
-}
+$('bCompite').onclick = compite;
 
-usaMapa(G.actual); ponCasa(); if (!G.equipo.length) inicio(); else if (!G.mapas.length) listaMapas();
+usaMapa(G.actual); ponCasa(); if (!G.piezas) inicio(); else if (!G.mapas.length) listaMapas();
 requestAnimationFrame(cuadro);
 }

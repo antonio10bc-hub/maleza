@@ -138,36 +138,30 @@ const Mapas = {
     return v;
   },
 
-  /* ---------- Hierba alta ---------- */
-  // Pocas matas y repartidas: cada una se coloca lejos de las anteriores y fuera de edificios, vías y agua.
-  siembra(m, foto) {
-    const lim = m.lim || circulo(m.r * .96), sup = area(lim), peq = Math.min(1, Math.sqrt(sup) / 70);
-    const total = Math.max(2, Math.min(16, Math.round(sup / 4400))), sep = Math.min(25, Math.sqrt(sup / total) * .55);
+  /* ---------- Cajas ---------- */
+  cuantas: m => Math.max(3, Math.min(20, Math.round(area(m.lim || circulo(m.r * .96)) / 3500))),
+  // Reparte n cajas lejos entre sí y de «evita», fuera de edificios, vías, agua, tejados y sombras.
+  sitios(m, foto, n, evita = []) {
+    const lim = m.lim || circulo(m.r * .96), sep = Math.min(28, Math.sqrt(area(lim) / this.cuantas(m)) * .55);
     const xs = lim.map(p => p[0]), ys = lim.map(p => p[1]), az = (a, b) => a + Math.random() * (b - a);
-    let px = null; if (foto) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(foto, 0, 0, 256, 256); px = g.getImageData(0, 0, 256, 256).data; }
-    const verde = ([x, y]) => { // 1 = tierra o plantas; 0 = asfalto, tejado o sombra
-      if (!px) return 1;
-      const i = (Math.min(255, Math.max(0, (y / m.r + 1) * 128 | 0)) * 256 + Math.min(255, Math.max(0, (x / m.r + 1) * 128 | 0))) * 4, r = px[i], g = px[i + 1], b = px[i + 2];
-      return Math.max(r, g, b) > 62 && g > b + 20 && r < g * 1.3 ? 1 : 0;
-    };
-    const puestas = [], zonas = [];
-    for (let i = 0; i < total; i++) {
+    let px = null; if (foto) { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(foto, 0, 0, 512, 512); px = g.getImageData(0, 0, 512, 512).data; }
+    const bueno = ([x, y]) => { if (!px) return true; const f = v => Math.max(0, Math.min(511, (v / m.r + 1) * 256 | 0)), i = (f(y) * 512 + f(x)) * 4, [r, g, b] = [px[i], px[i + 1], px[i + 2]]; return Math.max(r, g, b) > 62 && r < g * 1.3 && b < r + 28; };
+    const puestas = [...evita], sal = [];
+    for (let i = 0; i < n; i++) {
       let mejor = null, mp = -1;
       for (let k = 0; k < 900; k++) {
-        if (k === 600 && mejor) break; // primero solo buen terreno; si no hay, se relaja
-        const p = [az(Math.min(...xs), Math.max(...xs)), az(Math.min(...ys), Math.max(...ys))], R = az(4.2, 7) * Math.max(.6, peq) * (k < 600 ? 1 : .7);
-        if (!dentro(p, lim) || dist(p, borde(p, lim)) < R || enAgua(p, m.agua)) continue;
-        const d = Math.min(...puestas.map(q => dist(p, q)), 70); if (d < sep) continue;
-        if (m.edif.some(e => dentro(p, e) || dist(p, borde(p, e)) < R + 1) || m.caminos.some(([a, l]) => dist(p, cerca(p, l)) < Math.abs(a) / 2 + R)) continue;
-        let v = 0; for (let a = 0; a < 12; a++) { const q = [p[0] + Math.cos(a * 2.4) * R * (a % 3 + 1) / 3, p[1] + Math.sin(a * 2.4) * R * (a % 3 + 1) / 3]; if (enAgua(q, m.agua)) v -= 6; v += verde(q); }
-        const pt = v < (k < 600 ? 9 : 5) ? 0 : v / 12 * 2 + d / 70 + Math.random() * .5;
-        if (pt > mp && pt > 0) mp = pt, mejor = [p, R];
+        if (k === 600 && mejor) break; // si no hay buen sitio, se relaja
+        const p = [az(Math.min(...xs), Math.max(...xs)), az(Math.min(...ys), Math.max(...ys))], facil = k >= 600;
+        if (!dentro(p, lim) || dist(p, borde(p, lim)) < 1.5 || enAgua(p, m.agua)) continue;
+        const d = Math.min(...puestas.map(q => dist(p, q)), 70); if (d < sep * (facil ? .4 : 1)) continue;
+        if (m.edif.some(e => dentro(p, e) || dist(p, borde(p, e)) < 1.5) || m.caminos.some(([a, l]) => dist(p, cerca(p, l)) < Math.abs(a) / 2 + 1)) continue;
+        if (!facil && ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => bueno([p[0] + a, p[1] + b]))) continue;
+        const pt = d / 70 + Math.random() * .4; if (pt > mp) mp = pt, mejor = p;
       }
       if (!mejor) break;
-      const [p, R] = mejor, f = az(0, 6), h = az(0, 6); puestas.push(p);
-      zonas.push(Array.from({ length: 22 }, (_, j) => { const a = j / 11 * Math.PI, q = R * (.86 + .1 * Math.sin(2 * a + f) + .07 * Math.sin(3 * a + h)); return [+(p[0] + Math.cos(a) * q * 1.08).toFixed(2), +(p[1] + Math.sin(a) * q * .95).toFixed(2)]; }));
+      puestas.push(mejor); sal.push({ x: +mejor[0].toFixed(2), y: +mejor[1].toFixed(2), t: 0 });
     }
-    return zonas;
+    return sal;
   },
   // Sitio libre más cercano al centro, para el campamento.
   hueco(m, c = [0, 0]) {
@@ -183,7 +177,7 @@ const Mapas = {
     const m = { id: Date.now(), nombre, origen, r, ...(vec.value || { edif: [], caminos: [], agua: [] }) };
     const cv = foto.value ? await this.pinta(foto.value, f => avisa(`Pintando el terreno… ${Math.round(f * 100)} %`)) : null;
     m.foto = !!cv; m.sinVec = !vec.value; m.sinRed = foto.status === 'rejected';
-    m.camp = this.hueco(m); m.zonas = this.siembra(m, cv);
+    m.camp = this.hueco(m); m.cajas = this.sitios(m, cv, this.cuantas(m), [m.camp]);
     if (cv) await this.fotos('put', m.id, await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .88)));
     return m;
   },

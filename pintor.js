@@ -216,6 +216,14 @@ const Pintor = {
     }
     for (let i = 0; i < 46; i++) { const y = hz + 1 + (H - hz) * i / 46, x = Math.random() * 22; if (Math.hypot(x - 15.2, (y - H * .5) * 3.5) > 6.6 && Math.hypot(x - 6.6, (y - H * .93) * 3.5) > 7.4) this.brizna(g, x, y, Math.random(), 0); }
   },
+  // Caja de cartón, de algo más de un metro para que se vea de lejos.
+  caja(g, x, y, k, t) {
+    const b = Math.abs(Math.sin(t / 420 + x)) * .12, q = (col, ...p) => { g.beginPath(); p.forEach(([a, c], i) => i ? g.lineTo(a, c) : g.moveTo(a, c)); g.closePath(); g.fillStyle = col; g.fill(); }, o = t / 1400 % 1;
+    g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round'; g.strokeStyle = '#fff4dc'; g.lineWidth = .14; g.globalAlpha = 1 - o; g.beginPath(); g.ellipse(.15, 0, .9 + o * 1.3, .4 + o * .6, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(.25, .02, 1.05, .32, 0, 0, 7); g.fill(); g.translate(0, -b); g.strokeStyle = TINTA; g.lineWidth = .1;
+    q('#d39a5b', [-.75, -.95], [.4, -.95], [.4, 0], [-.75, 0]); g.stroke(); q('#a8703a', [.4, -.95], [.9, -1.28], [.9, -.35], [.4, 0]); g.stroke(); q('#e9bb80', [-.75, -.95], [-.25, -1.28], [.9, -1.28], [.4, -.95]); g.stroke();
+    q('#f6e3b8', [-.28, -.95], [.22, -1.28], [.44, -1.28], [-.06, -.95]); q('#f6e3b8', [-.28, -.95], [-.06, -.95], [-.06, -.6], [-.28, -.6]); g.strokeStyle = '#8a5628'; g.beginPath(); g.moveTo(-.6, -.2); g.lineTo(-.3, -.2); g.stroke(); g.restore();
+  },
   brizna(g, x, y, z, w) {
     const h = .85 + z * .35;
     g.beginPath(); g.moveTo(x - .42, y); g.quadraticCurveTo(x - .32, y - .5, x - .5 + w, y - h); g.quadraticCurveTo(x - .12, y - .7, x - .1, y - .42); g.quadraticCurveTo(x - .06, y - .9, x + .04 + w, y - h - .35); g.quadraticCurveTo(x + .16, y - .8, x + .14, y - .42); g.quadraticCurveTo(x + .24, y - .7, x + .52 + w, y - h + .08); g.quadraticCurveTo(x + .34, y - .4, x + .42, y); g.closePath();

@@ -1,9 +1,10 @@
 # Maleza
 
-Juego web para móvil: caminas con GPS por la hierba alta de un terreno pequeño, encuentras criaturas, luchas y te haces su amigo. HTML/CSS/JS puro, sin build. Nombre, criaturas y arte originales.
+Juego web para móvil: caminas con GPS, abres cajas de cartón repartidas por el mapa, consigues piedras, papeles y tijeras de nivel 1 a 5, montas un equipo de seis y compites. HTML/CSS/JS puro, sin build.
 
-- `bichos.js`: especies y tipos; dibujos de Antonio en `img/`. `juego.js`: mapa, GPS y combate.
-- `mapas.js`: «Crear mapa». Descarga la foto aérea (PNOA, IGN) y los edificios, caminos y agua (OpenStreetMap vía OpenFreeMap), pinta la foto con un filtro de pincel y reparte la hierba. La foto se guarda en IndexedDB.
+- `piezas.js`: tipos, niveles, probabilidades (`PROB`), reglas (`duelo`) y dibujos. `juego.js`: mapa, GPS, cajas, equipo y combate.
+- `guardado/`: criaturas de Antonio y su código, retirados del juego.
+- `mapas.js`: «Crear mapa». Descarga la foto aérea (PNOA, IGN) y los edificios, caminos y agua (OpenStreetMap vía OpenFreeMap), pinta la foto con un filtro de pincel y reparte las cajas. La foto se guarda en IndexedDB.
 - Atribución obligatoria, visible en el mapa: PNOA CC-BY 4.0 scne.es · OpenFreeMap © OpenMapTiles · © OpenStreetMap.
 - `pintor.js`: repinta el mapa sobre la foto (clasifica por color, contornos suaves, copas, tejados) y lo guarda por trozos. La persona mide siempre lo mismo (`PERSONA` en `juego.js`).
 - La partida y la calibración del GPS se guardan solo en el móvil. **No subir coordenadas al repo.**
@@ -12,4 +13,4 @@ Juego web para móvil: caminas con GPS por la hierba alta de un terreno pequeño
 
 ## Estilo
 
-Tinta marrón oscura (`TINTA`), luz desde arriba a la izquierda, tres tonos por volumen, colores de `PALETA` y textura de pincel. Las piezas (`arbol`, `casa`, `brizna`, `escena`) están en `pintor.js` y las usan todos los mapas y los combates.
+Tinta marrón oscura (`TINTA`), luz desde arriba a la izquierda, tres tonos por volumen, colores de `PALETA` y textura de pincel. Las piezas (`arbol`, `casa`, `caja`, `escena`) están en `pintor.js` y las usan todos los mapas y los combates.
