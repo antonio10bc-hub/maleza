@@ -2,10 +2,10 @@
 // Dibuja el mapa por encima de la foto: la clasifica (árbol, prado, piedra, tejado, agua) y la repinta
 // con contornos suaves. Se pinta por trozos, a la resolución de la pantalla, y la foto queda insinuada.
 // Estilo común: tinta oscura, luz desde arriba a la izquierda, tres tonos por volumen y textura de pincel.
-const TINTA = '#3d2b1f', SOMBRA = '#3d2b1f38';
+const TINTA = '#2b1b17', SOMBRA = '#2b1b1755';
 const PALETA = {
-  tierra: [238, 215, 174], piedra: '#e6dfd3', prado: '#c3da8e', monte: '#93b877', agua: '#9ed8de', asfalto: '#d3ccc2', senda: '#f6e6bf',
-  copas: [[134, 178, 120], [160, 200, 124], [120, 168, 138], [218, 176, 116]], tejas: [[236, 156, 128], [203, 194, 186], [226, 190, 150]],
+  tierra: [222, 188, 132], piedra: '#d6ccbb', prado: '#a4bf5c', monte: '#5f8443', agua: '#58b3c4', asfalto: '#b8afa3', senda: '#ecd29c',
+  copas: [[72, 126, 62], [98, 148, 62], [52, 108, 74], [178, 122, 52]], tejas: [[208, 104, 62], [170, 158, 148], [200, 150, 100]],
 };
 const Pintor = {
   C: 0.5, T: 20, // metros por celda del análisis y por trozo
@@ -162,16 +162,16 @@ const Pintor = {
       g.strokeStyle = osc; g.lineWidth = .1; g.stroke(p);
     };
     const orilla = (pinta, clip) => { // agua: tinta fuera, franja oscura y espuma dentro
-      g.save(); clip(); g.strokeStyle = '#6fb9c4'; g.lineWidth = 2.2; pinta(); g.strokeStyle = '#c9eef0'; g.lineWidth = .7; pinta(); g.restore(); g.strokeStyle = TINTA; g.lineWidth = .16; pinta();
+      g.save(); clip(); g.strokeStyle = '#37889c'; g.lineWidth = 2.2; pinta(); g.strokeStyle = '#c9eef0'; g.lineWidth = .7; pinta(); g.restore(); g.strokeStyle = TINTA; g.lineWidth = .16; pinta();
     };
     g.setTransform(esc, 0, 0, esc, -x0 * esc, -y0 * esc); g.lineJoin = g.lineCap = 'round'; g.imageSmoothingQuality = 'high';
     g.fillStyle = this.rgb(S.suelo); g.fillRect(x0, y0, lado, lado);
-    if (foto) { mancha('piedra', P.piedra, '#c7bba8', '#f8f4ec'); mancha('prado', P.prado, '#9cb868', '#d8eaa9'); }
+    if (foto) { mancha('piedra', P.piedra, '#a99a84', '#efe8da'); mancha('prado', P.prado, '#74903c', '#c3d97c'); }
     for (const k of [2, 1, 0]) for (const [a, l] of m.caminos) if (a > 0 && ver(l, 10)) {
       this.traza(g, [l], false); const w = a * .8, d = a > 3;
-      g.strokeStyle = k === 2 ? (d ? '#a69c90' : '#cfae78') : k ? (d ? '#e6e0d6' : '#fdf3d8') : d ? P.asfalto : P.senda; g.lineWidth = k === 2 ? w + .5 : k ? w + .2 : w - .3; g.stroke();
+      g.strokeStyle = k === 2 ? (d ? '#7f766b' : '#a5824c') : k ? (d ? '#d3cbbf' : '#f8e6bd') : d ? P.asfalto : P.senda; g.lineWidth = k === 2 ? w + .5 : k ? w + .2 : w - .3; g.stroke();
     }
-    pon(.13);
+    pon(.22);
     this.textura(g, x0, y0, lado, lado, lejos ? 60 : 9);
     if (!lejos) for (let x = Math.floor(x0) - 1; x < x0 + lado + 1; x++) for (let y = Math.floor(y0) - 1; y < y0 + lado + 1; y++) { // detalles
       const z = this.azar(x, y); if (z > .22) continue;
@@ -183,13 +183,13 @@ const Pintor = {
         continue;
       }
       if (S.campos.prado[i] > 130) {
-        g.strokeStyle = '#87a85a'; g.lineWidth = .09; g.beginPath(); g.moveTo(a - .22, b - .3); g.lineTo(a, b); g.lineTo(a + .04, b - .42); g.moveTo(a, b); g.lineTo(a + .26, b - .28); g.stroke();
+        g.strokeStyle = '#5f7f33'; g.lineWidth = .09; g.beginPath(); g.moveTo(a - .22, b - .3); g.lineTo(a, b); g.lineTo(a + .04, b - .42); g.moveTo(a, b); g.lineTo(a + .26, b - .28); g.stroke();
         if (z < .025) { g.fillStyle = z < .012 ? '#fff6dc' : '#f7c948'; g.strokeStyle = TINTA; g.lineWidth = .05; g.beginPath(); g.arc(a + .5, b - .2, .13, 0, 7); g.fill(); g.stroke(); }
       } else if (z < .07) {
         const q = .1 + z * 2; g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(a + .05, b + .06, q, q * .7, 0, 0, 7); g.fill(); g.fillStyle = '#cbbfae'; g.beginPath(); g.ellipse(a, b, q, q * .7, 0, 0, 7); g.fill(); g.strokeStyle = '#6d5c4c'; g.lineWidth = .05; g.stroke();
       }
     }
-    if (foto) mancha('arbol', P.monte, '#6f9458', '#aecb8f');
+    if (foto) mancha('arbol', P.monte, '#3a5a2c', '#7ea055');
     for (const [a, l] of m.caminos) if (a < 0 && ver(l)) { this.traza(g, [l], false); for (const [col, w] of [[TINTA, 2.3], ['#c9eef0', 2], [P.agua, 1.5]]) { g.strokeStyle = col; g.lineWidth = w; g.stroke(); } }
     for (const a of m.agua) if (a.some(l => ver(l))) { this.traza(g, a); g.fillStyle = P.agua; g.fill('evenodd'); orilla(() => g.stroke(), () => g.clip('evenodd')); }
     if (foto) { const p = this.contorno(S, 'agua', x0, y0, lado); g.fillStyle = P.agua; g.fill(p, 'evenodd'); orilla(() => g.stroke(p), () => g.clip(p, 'evenodd')); }
@@ -211,21 +211,21 @@ const Pintor = {
   // Fondo de los combates, con las mismas piezas del mapa.
   escena(cv, w, h, d) {
     cv.width = w * d; cv.height = h * d; const g = cv.getContext('2d'), u = w / 22, H = h / u, hz = H * .34; g.setTransform(d * u, 0, 0, d * u, 0, 0); g.lineJoin = g.lineCap = 'round';
-    const cielo = g.createLinearGradient(0, 0, 0, hz); cielo.addColorStop(0, '#b9e3ea'); cielo.addColorStop(1, '#fff3d6'); g.fillStyle = cielo; g.fillRect(0, 0, 22, H);
-    for (const [k, col, a] of [[2.6, '#cfdfb4', .7], [1.3, '#b3cd8c', 1.7]]) { g.beginPath(); g.moveTo(-1, H); for (let x = -1; x <= 23; x += .5) g.lineTo(x, hz - k + Math.sin(x * .45 + a * 3) * .7 + Math.sin(x * .21 + a) * .8); g.lineTo(23, H); g.closePath(); g.fillStyle = col; g.fill(); g.strokeStyle = TINTA; g.lineWidth = .1; g.stroke(); }
+    const cielo = g.createLinearGradient(0, 0, 0, hz); cielo.addColorStop(0, '#8fd0d8'); cielo.addColorStop(1, '#fbe6b4'); g.fillStyle = cielo; g.fillRect(0, 0, 22, H);
+    for (const [k, col, a] of [[2.6, '#a9bf86', .7], [1.3, '#86a85a', 1.7]]) { g.beginPath(); g.moveTo(-1, H); for (let x = -1; x <= 23; x += .5) g.lineTo(x, hz - k + Math.sin(x * .45 + a * 3) * .7 + Math.sin(x * .21 + a) * .8); g.lineTo(23, H); g.closePath(); g.fillStyle = col; g.fill(); g.strokeStyle = TINTA; g.lineWidth = .1; g.stroke(); }
     g.fillStyle = PALETA.prado; g.fillRect(0, hz, 22, H); g.beginPath(); g.moveTo(0, hz); g.lineTo(22, hz); g.stroke();
     for (let i = 0; i < 15; i++) this.arbol(g, i * 1.6 - .3, hz - .3 + Math.random() * .5, 1 + Math.random() * .7, PALETA.copas[Math.random() * 3 | 0]);
     this.textura(g, 0, 0, 22, H, 9);
     for (const [x, y, R] of [[15.2, H * .5 + .1, 6], [6.6, H * .93, 6.8]]) {
-      g.fillStyle = '#9cb868'; g.beginPath(); g.ellipse(x + .2, y + .35, R, R * .27, 0, 0, 7); g.fill(); g.strokeStyle = TINTA; g.lineWidth = .12; g.stroke();
-      g.fillStyle = '#d8eaa9'; g.beginPath(); g.ellipse(x, y, R, R * .27, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + .5, y + .1, R * .55, R * .13, 0, 0, 7); g.fill();
+      g.fillStyle = '#74903c'; g.beginPath(); g.ellipse(x + .2, y + .35, R, R * .27, 0, 0, 7); g.fill(); g.strokeStyle = TINTA; g.lineWidth = .12; g.stroke();
+      g.fillStyle = '#c3d97c'; g.beginPath(); g.ellipse(x, y, R, R * .27, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + .5, y + .1, R * .55, R * .13, 0, 0, 7); g.fill();
     }
     for (let i = 0; i < 46; i++) { const y = hz + 2 + (H - hz) * i / 46, x = Math.random() * 22; if (Math.hypot(x - 15.2, (y - H * .5) * 3.5) > 6.6 && Math.hypot(x - 6.6, (y - H * .93) * 3.5) > 7.4) this.brizna(g, x, y, Math.random(), 0); }
   },
   // Caja de cartón, de algo más de un metro para que se vea de lejos.
   caja(g, x, y, k, t, oro) {
     const b = Math.abs(Math.sin(t / 420 + x)) * .12, q = (col, ...p) => { g.beginPath(); p.forEach(([a, c], i) => i ? g.lineTo(a, c) : g.moveTo(a, c)); g.closePath(); g.fillStyle = col; g.fill(); }, o = t / 1400 % 1;
-    g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round'; g.strokeStyle = (oro ? '#ffd84a' : '#fffaf0'); g.lineWidth = .14; g.globalAlpha = 1 - o; g.beginPath(); g.ellipse(.15, 0, .9 + o * 1.3, .4 + o * .6, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
+    g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round'; g.strokeStyle = (oro ? '#ffd84a' : '#fff4dc'); g.lineWidth = .14; g.globalAlpha = 1 - o; g.beginPath(); g.ellipse(.15, 0, .9 + o * 1.3, .4 + o * .6, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
     g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(.25, .02, 1.05, .32, 0, 0, 7); g.fill(); g.translate(0, -b); g.strokeStyle = TINTA; g.lineWidth = .1;
     if (Arte.pinta(g, oro ? 'oro' : 'caja', .07, .06, 1.8)) return g.restore();
     q((oro ? '#ffc928' : '#d39a5b'), [-.75, -.95], [.4, -.95], [.4, 0], [-.75, 0]); g.stroke(); q((oro ? '#d18e12' : '#a8703a'), [.4, -.95], [.9, -1.28], [.9, -.35], [.4, 0]); g.stroke(); q((oro ? '#ffe58a' : '#e9bb80'), [-.75, -.95], [-.25, -1.28], [.9, -1.28], [.4, -.95]); g.stroke();

@@ -1,5 +1,5 @@
 'use strict';
-// Saca los dibujos del juego de arte/lamina-gemini.jpg (8 × 6 casillas sobre magenta), y los personajes y sombreros de lamina-gemini-personajes.jpg y lamina-gemini-sombreros.jpg (4 × 3). Quita el fondo, los amplía sin que queden borrosos y los pasa a tonos pastel.
+// Saca los dibujos del juego de arte/lamina-gemini.jpg (8 × 6 casillas sobre magenta), y los personajes y sombreros de lamina-gemini-personajes.jpg y lamina-gemini-sombreros.jpg (4 × 3). Quita el fondo y los amplía sin que queden borrosos.
 // Desde la consola del juego, cargar este archivo y luego: await Recorta()
 // Devuelve { nombre de archivo: Blob } para guardar en arte/, más arte-datos.js.
 const lienzo = (w, h) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; return g; };
@@ -20,12 +20,6 @@ function nitido(o, w, h, pasadas = 3) {
     g.putImageData(D, 0, 0);
   }
   return g;
-}
-// Tonos de cartulina: mezcla con crema todo menos la tinta, que pasa a marrón
-function pastel(g, f = .34, t0 = .24, t1 = .5) { // t0 y t1: hasta dónde se considera tinta
-  const { width: w, height: h } = g.canvas, D = g.getImageData(0, 0, w, h), a = D.data;
-  for (let i = 0; i < a.length; i += 4) if (a[i + 3]) { const v = Math.max(a[i], a[i + 1], a[i + 2]) / 255, q = suave(t0, t1, v); [255, 247, 232].forEach((t, c) => { a[i + c] += (t - a[i + c]) * f * q; a[i + c] += ([61, 43, 31][c] - a[i + c]) * (1 - q) * .75; }); }
-  g.putImageData(D, 0, 0); return g;
 }
 // Máscara: rojo = color del jugador; verde = piel. También devuelve el brillo medio de cada zona.
 function mascara(g, torso = () => true) { // torso(x, y): dónde puede haber camiseta
@@ -57,13 +51,13 @@ async function Recorta() {
   const blob = (k, q = .88, t = 'image/webp') => new Promise(r => k.canvas.toBlob(r, t, q)), res = {}, datos = {};
   // Los que salen en botones y hojas, cada uno en su archivo y cuadrados
   const N = 640, sueltos = { caja: [2, 0], oro: [2, 1], medalla: [2, 2] }; ['piedra', 'papel', 'tijera'].forEach((t, f) => { for (let n = 0; n < 5; n++) sueltos[t + (n + 1)] = [3 + f, n]; });
-  for (const [n, [f, c]] of Object.entries(sueltos)) { const q = caja(f, c), e = N / (Math.max(q[2], q[3]) + 4), w = Math.round(q[2] * e), h = Math.round(q[3] * e), k = lienzo(N, N); k.drawImage(nitido(corta(q), w, h).canvas, (N - w) / 2 | 0, (N - h) / 2 | 0); res[n + '.webp'] = await blob(pastel(k), .84); }
+  for (const [n, [f, c]] of Object.entries(sueltos)) { const q = caja(f, c), e = N / (Math.max(q[2], q[3]) + 4), w = Math.round(q[2] * e), h = Math.round(q[3] * e), k = lienzo(N, N); k.drawImage(nitido(corta(q), w, h).canvas, (N - w) / 2 | 0, (N - h) / 2 | 0); res[n + '.webp'] = await blob(k, .84); }
   // Los del mapa, juntos en una hoja: arriba los cuatro árboles, que se ven más grandes; debajo, el resto
   const mapa = [[0, 'arbol0 arbol1 arbol2 arbol3 hierba flor0 flor1 piedra'], [1, 'tienda fuego0 fuego1 caja oro - indica indicaOro'], [2, '- - - mata']], k = lienzo(6 * L, 432 + 2 * L); let i = 0, ar = 0;
   for (const [f, l] of mapa) l.split(' ').forEach((n, c) => {
     if (n === '-') return; const q = caja(f, c), grande = n.startsWith('arbol'), e = grande ? 424 / Math.max(q[2], q[3]) : 1, w = Math.round(q[2] * e), h = Math.round(q[3] * e), a = grande ? ar++ * 432 + 4 : i % 6 * L + 4, b = grande ? 4 : 432 + (i / 6 | 0) * L + 4; if (!grande) i++;
     k.drawImage(grande ? nitido(corta(q), w, h, 2).canvas : corta(q), a, b); datos[n] = [a, b, w, h];
-  }); res['mapa.webp'] = await blob(pastel(k, .42, .17, .3));
+  }); res['mapa.webp'] = await blob(k);
   // Personajes (4 peinados × 3 posturas) y sombreros, de sus láminas de 4 × 3 casillas de 576. Las dos zonas encajan una sobre otra en el juego.
   const per = await limpia('lamina-gemini-personajes.jpg'), gor = await limpia('lamina-gemini-sombreros.jpg'), u = per.W / 2304, cue = lienzo(1320, 2480), som = lienzo(1760, 1080);
   for (let n = 0; n < 4; n++) for (let q = 0; q < 3; q++) cue.drawImage(per.g.canvas, (n * 576 + 70) * u, q * 576 * u, 440 * u, 562 * u, q * 440, n * 620 + 58, 440, 562);
@@ -71,8 +65,8 @@ async function Recorta() {
   const brillo = (g, l) => { const a = g.getImageData(0, 0, g.canvas.width, g.canvas.height).data, v = l.map(i => Math.max(a[i], a[i + 1], a[i + 2])).sort((a, b) => a - b); return v.length ? v[v.length / 2 | 0] : 230; };
   // La camiseta va del cuello al cinturón: así no se confunden con ella el pelo pelirrojo ni las botas
   const torso = (x, y) => y % 620 > (x < 440 ? 333 : 315) && y % 620 < 500;
-  { const { m, l } = mascara(cue, torso); pastel(cue); datos._explorador = [0, 1, 2, 3].map(n => l.map(z => brillo(cue, z.filter(i => (i / 4 / 1320 / 620 | 0) === n)))); res['explorador.webp'] = await blob(cue, .88); res['explorador-m.webp'] = await blob(m, .8); }
-  { const { m, l } = mascara(som); pastel(som); datos._sombreros = [brillo(som, l[0])]; res['sombreros.webp'] = await blob(som, .9); res['sombreros-m.webp'] = await blob(m, .85); }
+  { const { m, l } = mascara(cue, torso); datos._explorador = [0, 1, 2, 3].map(n => l.map(z => brillo(cue, z.filter(i => (i / 4 / 1320 / 620 | 0) === n)))); res['explorador.webp'] = await blob(cue, .88); res['explorador-m.webp'] = await blob(m, .8); }
+  { const { m, l } = mascara(som); datos._sombreros = [brillo(som, l[0])]; res['sombreros.webp'] = await blob(som, .9); res['sombreros-m.webp'] = await blob(m, .85); }
   res['arte-datos.js'] = new Blob([`// Generado por tools/arte/recorta.js: sitio de cada dibujo en arte/mapa.webp [x, y, ancho, alto], y brillo medio de camiseta y piel de cada peinado\nconst ARTE = ${JSON.stringify(datos)};\n`]);
   return res;
 }

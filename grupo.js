@@ -12,7 +12,7 @@ const puesto = l => [...l].sort((a, b) => b.ch - a.ch || a.de - b.de || a.n.loca
 const lugar = (l, y) => 1 + l.filter(j => j.ch > y.ch || j.ch === y.ch && j.de < y.de).length;
 // Color de la persona, con la letra que mejor se lea encima
 const luz = h => { const [a, b, d] = [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * a + .7152 * b + .0722 * d; };
-const tinte = j => `--c:${COLORES[j.c]};--t:${luz(COLORES[j.c]) > .205 ? '#3d2b1f' : '#fff'}`;
+const tinte = j => `--c:${COLORES[j.c]};--t:${luz(COLORES[j.c]) > .205 ? '#2b1b17' : '#fff'}`;
 // Hoja viva: se repinta solo si cambia, y nunca con el dedo encima.
 function hoja(n, html, ata) {
   if (hojaDe === n && htmlDe === html) return;
@@ -195,7 +195,7 @@ function personaje() {
   const pinta = () => {
     const y = Sala.mio(); if (!y) return; const usados = S.sala.jug.filter(j => j !== y).map(j => j.c), id = [y.c, y.pi, y.pe, y.so, usados].join('|'); if (id === de) return; const color = de.split('|')[0] !== String(y.c) || de.split('|')[1] !== String(y.pi); de = id;
     cv.parentElement.style.setProperty('--c', COLORES[y.c] + '66');
-    $('pCam').innerHTML = COLORES.map((c, i) => `<button style="--m:${c}" class="${i === y.c ? 'act' : ''}" aria-pressed="${i === y.c}" aria-label="${NOM_COLOR[i]}${usados.includes(i) ? ', ya lo lleva otra persona' : ''}" ${usados.includes(i) ? 'disabled' : ''}></button>`).join('');
+    $('pCam').innerHTML = VIVOS.map((c, i) => `<button style="--m:${c}" class="${i === y.c ? 'act' : ''}" aria-pressed="${i === y.c}" aria-label="${NOM_COLOR[i]}${usados.includes(i) ? ', ya lo lleva otra persona' : ''}" ${usados.includes(i) ? 'disabled' : ''}></button>`).join('');
     $('pPiel').innerHTML = PIELES.map((c, i) => `<button style="--m:${c}" class="${i === y.pi ? 'act' : ''}" aria-pressed="${i === y.pi}" aria-label="Tono de piel ${i + 1}"></button>`).join('');
     if (color || !$('pGor').firstChild) { $('pGor').innerHTML = GORROS.map((n, i) => `<button aria-label="${n}">${i ? '' : n}</button>`).join(''); if (Arte.hojas.explorador) [...$('pGor').children].forEach((b, i) => i && b.append(Arte.gorro(i, y)));
       $('pPelo').innerHTML = PELOS.map(n => `<button aria-label="${n}"></button>`).join(''); [...$('pPelo').children].forEach((b, i) => b.append(Arte.hojas.explorador ? Arte.cara(i, y) : PELOS[i])); }

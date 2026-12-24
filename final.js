@@ -58,7 +58,7 @@ const Final = (() => {
   const titulo = g => g.length > 1 ? `Empate: ${g.map(j => j.n).join(' y ')}` : g[0].id === S.id ? '¡Has ganado!' : `¡Gana ${g[0].n}!`;
   function sube(el, n) { if (quieto || !n) return; const t0 = performance.now(), f = () => { const k = Math.min(1, (performance.now() - t0) / 700); el.textContent = Math.round(n * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(f); }; f(); }
   function confeti(g) {
-    if (quieto) return; const d = document.createElement('div'), col = [...g.map(j => COLORES[j.c]), '#ffd84a', '#fffaf0', '#9fd38f']; d.className = 'confeti'; d.setAttribute('aria-hidden', 'true');
+    if (quieto) return; const d = document.createElement('div'), col = [...g.map(j => VIVOS[j.c]), '#ffd84a', '#fff4dc', '#8fc951']; d.className = 'confeti'; d.setAttribute('aria-hidden', 'true');
     d.innerHTML = Array.from({ length: 80 }, (_, i) => `<i style="left:${az(-2, 100)}%;background:${col[i % col.length]};--x:${az(-70, 70)}px;--g:${az(360, 1100)}deg;animation-delay:${i < 45 ? az(0, .5) : az(.8, 2.2)}s;animation-duration:${az(1.9, 3.2)}s"></i>`).join('');
     $('final').append(d); setTimeout(() => d.remove(), 5600);
   }

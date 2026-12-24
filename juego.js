@@ -158,12 +158,12 @@ function cuadro(t) {
   const todo = vista !== 'mapa' || entero, [mx, my, mw, mh] = marco, z = todo ? Math.min(W / (mw + 6), (H - 240) / (mh + 6)) : zJuego();
   const cx = todo ? mx : pinta[0], cy = todo ? my : pinta[1], g = Math.min(1, dt * 7);
   cam.x += (cx - cam.x) * g; cam.y += (cy - cam.y) * g; cam.z += (z - cam.z) * g;
-  c.fillStyle = '#e3cfa9'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#c69a68'; c.fillRect(0, 0, W, H);
   c.save(); c.translate(W / 2, H / 2); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); c.lineJoin = c.lineCap = 'round';
   if (generado()) suelo(); else {
   for (const [x, y, r] of matas) bola(x, y, r, '#a98a4c');
-  for (const l of CAMINOS) { camino(l, false); for (const [q, w] of [['#cfae78', 4.4], ['#fdf3d8', 4.1], [PALETA.senda, 3.6]]) { c.strokeStyle = q; c.lineWidth = w; c.stroke(); } }
-  camino(PARCELA); c.fillStyle = '#efdcb4'; c.fill(); Pintor.textura(c, -90, -70, 180, 140, 9); camino(PARCELA); c.strokeStyle = TINTA; c.lineWidth = .55; c.stroke(); c.strokeStyle = '#fffaf0'; c.lineWidth = .25; c.stroke();
+  for (const l of CAMINOS) { camino(l, false); for (const [q, w] of [['#a5824c', 4.4], ['#f8e6bd', 4.1], [PALETA.senda, 3.6]]) { c.strokeStyle = q; c.lineWidth = w; c.stroke(); } }
+  camino(PARCELA); c.fillStyle = '#e6c78e'; c.fill(); Pintor.textura(c, -90, -70, 180, 140, 9); camino(PARCELA); c.strokeStyle = TINTA; c.lineWidth = .55; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .25; c.stroke();
   }
   if (generado()) campamento(t); else { for (const e of [...EDIFICIOS, CASA]) Pintor.sombraCasa(c, e); EDIFICIOS.forEach((e, i) => Pintor.casa(c, e, TEJAS[[2, 1, 2][i]])); Pintor.casa(c, CASA, TEJAS[0]); }
   const kc = todo ? Math.max(1.1, 17 / cam.z) : 1.1; // en la vista completa, tamaño de icono
@@ -173,8 +173,8 @@ function cuadro(t) {
   if (vista === 'mapa' || modo === 'gps' && D.origen) cosas.push([pinta[1], () => jugador(t)]);
   cosas.sort((a, b) => a[0] - b[0]).forEach(k => k[1]()); // de atrás adelante
   if (!generado()) ARBOLES.forEach(([x, y, r], i) => r && Pintor.arbol(c, x, y, r, COPAS[i]));
-  if (trazo?.length > 1) { const z = vista === 'zonas'; camino(trazo, z); if (z) { c.fillStyle = '#ffd84a55'; c.fill(); } c.strokeStyle = z ? '#fff' : '#d9483a'; c.lineWidth = z ? 4 / cam.z : .35; c.stroke(); }
-  if (puntoCal && vista === 'calibrar') { bola(...puntoCal, 1.1, '#fff'); bola(...puntoCal, .75, '#d9483a'); }
+  if (trazo?.length > 1) { const z = vista === 'zonas'; camino(trazo, z); if (z) { c.fillStyle = '#ffd84a55'; c.fill(); } c.strokeStyle = z ? '#fff' : '#d9482b'; c.lineWidth = z ? 4 / cam.z : .35; c.stroke(); }
+  if (puntoCal && vista === 'calibrar') { bola(...puntoCal, 1.1, '#fff'); bola(...puntoCal, .75, '#d9482b'); }
   c.restore();
   if (vista === 'mapa' && !entero) brujula();
 }
@@ -183,10 +183,10 @@ let marco = [0, 0, 26, 36];
 function encuadra() { const x = limite.map(p => p[0]), y = limite.map(p => p[1]), a = Math.min(...x), b = Math.max(...x), d = Math.min(...y), e = Math.max(...y); marco = [(a + b) / 2, (d + e) / 2, b - a, e - d]; }
 function suelo() {
   const r = D.r;
-  c.fillStyle = '#86a577'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8);
+  c.fillStyle = '#4a5a35'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8);
   if (cuadroP) Pintor.dibuja(c, cuadroP, cam, W / 2 / cam.z, H / 2 / cam.z);
-  c.beginPath(); c.rect(-r * 4, -r * 4, r * 8, r * 8); limite.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = '#4b633fA0'; c.fill('evenodd');
-  camino(limite); c.strokeStyle = TINTA; c.lineWidth = .9; c.stroke(); c.strokeStyle = '#fffaf0'; c.lineWidth = .4; c.stroke();
+  c.beginPath(); c.rect(-r * 4, -r * 4, r * 8, r * 8); limite.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = '#26331dA8'; c.fill('evenodd');
+  camino(limite); c.strokeStyle = TINTA; c.lineWidth = .9; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .4; c.stroke();
 }
 function campamento(t) {
   if (Arte.hojas.mapa) {
@@ -208,7 +208,7 @@ function brujula() {
   if (!q) return;
   const px = (q[0] - cam.x) * cam.z, py = (q[1] - cam.y) * cam.z; if (Math.abs(px) < W / 2 - 30 && Math.abs(py) < H / 2 - 150) return;
   const a = Math.atan2(py, px), k = Math.min((W / 2 - 42) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - (modo === 'casa' && a > 0 ? 305 : 185)) / Math.abs(Math.sin(a) || 1e-6)), x = W / 2 + Math.cos(a) * k, y = H / 2 + Math.sin(a) * k;
-  c.save(); c.translate(x, y); c.fillStyle = oro ? '#fff3c4' : '#fffaf0'; c.strokeStyle = TINTA; c.lineWidth = 3;
+  c.save(); c.translate(x, y); c.fillStyle = oro ? '#ffe89a' : '#fff4dc'; c.strokeStyle = TINTA; c.lineWidth = 3;
   c.save(); c.rotate(a); const s = ARTE.indica, bien = Arte.pinta(c, oro ? 'indicaOro' : 'indica', 0, 0, 52 * s[2] / s[3], s[3] / 2 / s[2], .5); c.restore(); // el centro del círculo es el del dibujo
   if (!bien) { c.beginPath(); c.arc(0, 0, 25, 0, 7); c.fill(); c.stroke(); }
   if (!bien) { c.save(); c.rotate(a); c.beginPath(); c.moveTo(37, 0); c.lineTo(24, -9); c.lineTo(24, 9); c.closePath(); c.fillStyle = oro ? '#ffc928' : '#d39a5b'; c.fill(); c.stroke(); c.restore(); }
@@ -224,14 +224,14 @@ function jugador(t) {
 }
 const PERSONA = .85; // unos 2 m con sombrero, sea cual sea el tamaño del mapa
 function chincheta(p, y, k = 1) {
-  const col = COLORES[y.c]; c.save(); c.translate(...p); c.scale(k, k); c.scale(1 / cam.z, 1 / cam.z); c.lineWidth = 2.5; c.strokeStyle = TINTA;
+  const col = VIVOS[y.c]; c.save(); c.translate(...p); c.scale(k, k); c.scale(1 / cam.z, 1 / cam.z); c.lineWidth = 2.5; c.strokeStyle = TINTA;
   c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-4, -9, -12, -13, -12, -22); c.arc(0, -22, 12, Math.PI, 0); c.bezierCurveTo(12, -13, 4, -9, 0, 0); c.closePath(); c.fillStyle = col; c.fill(); c.stroke();
-  c.beginPath(); c.arc(0, -22, 4.5, 0, 7); c.fillStyle = '#fffaf0'; c.fill(); c.lineWidth = 2; c.stroke(); c.lineWidth = 2.2; c.strokeStyle = '#ffffff99'; c.beginPath(); c.arc(0, -22, 8.6, 3.5, 4.6); c.stroke(); c.restore();
+  c.beginPath(); c.arc(0, -22, 4.5, 0, 7); c.fillStyle = '#fff4dc'; c.fill(); c.lineWidth = 2; c.stroke(); c.lineWidth = 2.2; c.strokeStyle = '#ffffff99'; c.beginPath(); c.arc(0, -22, 8.6, 3.5, 4.6); c.stroke(); c.restore();
 }
 let mira = 1;
 const tono = (hex, k) => '#' + [1, 3, 5].map(i => Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k + (k > 1 ? 14 : 0) | 0).toString(16).padStart(2, '0')).join('');
 function figura(t, anda, mira, y) { // y: jugador o aspecto { c: camiseta, pi: piel, pe: peinado, so: sombrero }
-  const paso = anda && !quieto ? [1, 0, 2, 0][(t / 130 | 0) % 4] : 0, col = COLORES[y.c];
+  const paso = anda && !quieto ? [1, 0, 2, 0][(t / 130 | 0) % 4] : 0, col = VIVOS[y.c];
   if (Arte.hojas.explorador) { c.fillStyle = SOMBRA; c.beginPath(); c.ellipse(.1, .02, .75, .25, 0, 0, 7); c.fill(); c.save(); c.scale(mira, 1); Arte.persona(c, y, paso, 0, .06, 2.32); c.restore(); return; }
   const p = anda && !quieto ? Math.sin(t / 95) : 0, s = Math.abs(p) * .12;
   const caja = (x, y, w, h, q, r = .14) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = q; c.fill(); c.stroke(); };
@@ -430,7 +430,7 @@ function listaMapas(que, cual) { // que: «nombre» o «borrar» sobre el mapa �
 function creaMapa(fin) { // fin: a dónde volver si se crea para una sala
   let centro = null, r = 100, ver = 0;
   const VISTA = 300; // metros del centro al borde de la vista previa
-  abre(`<h2>Crear mapa</h2><p id="cmTxt" role="status">Usa tu ubicación o pega unas coordenadas de Google Maps.</p>
+  abre(`<h2>Crear mapa</h2><p id="cmTxt" role="status">Usa tu ubicación o pega unas coordenadas de Google Maps.</p><div id="cmBusca" aria-hidden="true" hidden><i></i><i></i><i></i><svg viewBox="0 0 46 60"><path d="M23 57C21 44 4 38 4 22a19 19 0 0 1 38 0c0 16-17 22-19 35Z" fill="#d9482b" stroke="#2b1b17" stroke-width="4" stroke-linejoin="round"/><circle cx="23" cy="22" r="7" fill="#fff4dc" stroke="#2b1b17" stroke-width="3.5"/></svg></div>
     <div class="pie"><button class="ok" id="cmGps">Usar mi ubicación</button><label>Coordenadas<input id="cmCoord" inputmode="text" autocomplete="off" placeholder="40.4170, -3.6830"></label></div>
     <div id="cmPrev" hidden><div id="cmFoto"><img alt="Foto aérea de la zona"><i></i></div><small>Toca la foto para mover el centro.</small>
     <label>Radio: <span id="cmR">100 m</span><input id="cmRadio" type="range" min="30" max="250" step="10" value="100"></label>
@@ -440,13 +440,16 @@ function creaMapa(fin) { // fin: a dónde volver si se crea para una sala
   const aro = () => { const i = $('cmFoto').querySelector('i'); i.style.width = i.style.height = r / VISTA * 100 + '%'; $('cmR').textContent = r + ' m'; };
   function situa(p) {
     centro = p; const n = ++ver, img = $('cmFoto').querySelector('img'); $('cmPrev').hidden = false; aro(); di('Ajusta el radio y pulsa «Crear». Luego marcas las zonas de las cajas.');
-    img.onload = () => n === ver && img.classList.remove('carga'); img.onerror = () => n === ver && di('Aquí no hay vista previa, pero puedes crear el mapa igualmente.');
-    img.classList.add('carga'); img.src = Mapas.url(p, VISTA, 600);
+    const lista = () => { if (n !== ver) return false; img.classList.remove('carga'); img.parentElement.classList.remove('carga'); return true; };
+    img.onload = lista; img.onerror = () => lista() && di('Aquí no hay vista previa, pero puedes crear el mapa igualmente.');
+    img.classList.add('carga'); img.parentElement.classList.add('carga'); img.src = Mapas.url(p, VISTA, 600);
   }
   $('cmGps').onclick = () => {
     if (!navigator.geolocation) return di('Este navegador no tiene GPS. Pega unas coordenadas.');
-    di('Buscando tu posición…'); $('cmGps').disabled = true; let mejor = null, w, fin = false;
-    const acaba = t => { if (fin) return; fin = true; navigator.geolocation.clearWatch(w); if (!$('cmGps')) return; $('cmGps').disabled = false; if (mejor) situa([mejor.latitude, mejor.longitude]); else di(t || 'No llega la señal. Sal a cielo abierto o pega unas coordenadas.'); };
+    let mejor = null, w, fin = false; const t0 = Date.now(), b = $('cmGps');
+    const busca = si => { b.disabled = si; b.innerHTML = si ? '<span class="girito"></span>Buscando…' : 'Usar mi ubicación'; $('cmBusca').hidden = !si; }, cuenta = () => { if (!b.isConnected) return clearInterval(reloj); const s = (Date.now() - t0) / 1000 | 0; di(mejor ? `Afinando tu posición: margen de unos ${Math.max(1, Math.round(mejor.accuracy))} m…` : `Buscando tu posición…${s ? ` ${s} s` : ''}`); }, reloj = setInterval(cuenta, 1000);
+    $('cmPrev').hidden = true; busca(true); cuenta();
+    const acaba = t => { if (fin) return; fin = true; navigator.geolocation.clearWatch(w); clearInterval(reloj); if (!b.isConnected) return; busca(false); if (mejor) situa([mejor.latitude, mejor.longitude]); else di(t || 'No llega la señal. Sal a cielo abierto o pega unas coordenadas.'); };
     w = navigator.geolocation.watchPosition(p => { if (!mejor || p.coords.accuracy < mejor.accuracy) mejor = p.coords; if (mejor.accuracy <= 6) acaba(); }, e => { if (e.code === 1) acaba('Sin permiso de ubicación. Actívalo en el navegador o pega unas coordenadas.'); }, { enableHighAccuracy: true, maximumAge: 0 });
     setTimeout(() => mejor ? acaba() : setTimeout(acaba, 12000), 6000);
   };

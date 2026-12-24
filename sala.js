@@ -3,8 +3,9 @@
 // Si calla, sigue el siguiente con la última copia (sube term). Aquí no hay pantallas: van en grupo.js.
 const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 10, PROTO = 4;
 const TREGUA = 180; // al empezar, segundos sin poder retar a nadie
-// Los mismos pasteles que El Caballero
+// COLORES: pasteles para las tarjetas de jugador (sala, retar, ranking y final). VIVOS: los mismos, para la camiseta y la chincheta.
 const COLORES = ['#f49189', '#8fb8ee', '#bea0e6', '#98d694', '#f2a5cc', '#f8d872', '#86d3cd', '#c9a27e', '#c6e27a', '#f8ae76'];
+const VIVOS = ['#d9482b', '#2f7fd1', '#8a4fc9', '#2e9c5a', '#e0679f', '#e8b21c', '#1f9c9c', '#7a5238', '#9ccc3a', '#e8792b'];
 const NOM_COLOR = ['Rojo', 'Azul', 'Morado', 'Verde', 'Rosa', 'Amarillo', 'Turquesa', 'Marrón', 'Lima', 'Naranja'];
 const PIELES = ['#fde0cb', '#f6c5a0', '#e0a677', '#c28658', '#99633f', '#75492f'];
 const PELOS = ['Corto', 'Melena', 'Rizado', 'Coletas']; // mismo orden que arte/explorador.webp

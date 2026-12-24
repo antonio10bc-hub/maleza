@@ -20,7 +20,7 @@ const Arte = {
   montados: new Map(),
   tinta(hoja, sx, sy, sw, sh, w, h, y) {
     const lee = n => { const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(this.hojas[n][0], sx, sy, sw, sh, 0, 0, w, h); return [k, g, g.getImageData(0, 0, w, h)]; };
-    const [k, g, D] = lee(hoja), M = lee(hoja + '-m')[2].data, a = D.data, cuerpo = hoja === 'explorador', ref = cuerpo ? ARTE._explorador[y.pe] : ARTE._sombreros, rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), cs = [rgb(COLORES[y.c]), rgb(PIELES[y.pi])], zonas = cuerpo ? [0, 1] : [0]; // el sombrero no tiene piel
+    const [k, g, D] = lee(hoja), M = lee(hoja + '-m')[2].data, a = D.data, cuerpo = hoja === 'explorador', ref = cuerpo ? ARTE._explorador[y.pe] : ARTE._sombreros, rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), cs = [rgb(VIVOS[y.c]), rgb(PIELES[y.pi])], zonas = cuerpo ? [0, 1] : [0]; // el sombrero no tiene piel
     for (let i = 0; i < a.length; i += 4) for (const z of zonas) {
       const p = M[i + z] / 255; if (p < .06 || !a[i + 3]) continue; const l = Math.max(a[i], a[i + 1], a[i + 2]) / ref[z];
       for (let n = 0; n < 3; n++) { const t = cs[z][n], v = l > 1 ? t + (255 - t) * Math.min(1, (l - 1) * 2.2) : t * l; a[i + n] += (v - a[i + n]) * p; }
