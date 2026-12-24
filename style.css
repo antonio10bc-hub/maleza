@@ -53,4 +53,13 @@ h2{margin:0 0 8px}#hojaIn p{margin:0 0 14px}
 .lista img{width:84px;height:84px;display:block;margin:auto;overflow:visible}
 .lista .act{background:#dcedb4}.lista .no img{filter:brightness(0);opacity:.3}
 .pie{display:grid;gap:12px}
+#credito{position:fixed;left:0;right:0;bottom:calc(2px + env(safe-area-inset-bottom));text-align:center;font-size:9.5px;line-height:1.2;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+.fila{text-align:left}.fila b,.fila small{display:block}.fila.act{background:#dcedb4}
+label{display:block;margin-top:12px}input{font:inherit;color:var(--ink);width:100%;min-height:46px;border:3px solid var(--ink);border-radius:12px;background:#fff;padding:6px 12px;user-select:text;-webkit-user-select:text}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--ok)}
+#cmPrev{margin-top:14px}#cmPrev>.ok{width:100%;margin-top:16px}
+#cmFoto{position:relative;aspect-ratio:1;border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:#8a9a6a}
+#cmFoto img{width:100%;height:100%;display:block}#cmFoto .carga{opacity:.35}
+#cmFoto i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 999px #0006;pointer-events:none}
+.nota{font-size:13px;margin-top:14px!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
