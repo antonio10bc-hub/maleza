@@ -40,6 +40,8 @@ const CLAVE = 'maleza1';
 let G = { equipo: [], activo: 0, vistos: {}, zonas: null, origen: null };
 try { G = { ...G, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch {}
 const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(G)); } catch {} };
+G.equipo.forEach(b => b.e = ANTES[b.e] || b.e);
+for (const k in ANTES) if (G.vistos[k]) { G.vistos[ANTES[k]] = Math.max(G.vistos[ANTES[k]] || 0, G.vistos[k]); delete G.vistos[k]; }
 const zonas = () => G.zonas || HIERBA;
 const vidaMax = b => 20 + b.nv * 5 + ESPECIES[b.e].vida * 2;
 const nuevo = (e, nv) => { const b = { e, nv, xp: 0 }; b.v = vidaMax(b); return b; };
@@ -241,14 +243,14 @@ function abre(h) { $('hojaIn').innerHTML = h; $('hoja').hidden = false; $('hoja'
 const cierra = () => $('hoja').hidden = true;
 const tipo = e => `<span class="tipo ${ESPECIES[e].t}">${ESPECIES[e].t}</span>`;
 function inicio() {
-  abre(`<h2>Algo se mueve en la maleza</h2><p>Camina por la hierba alta de tu terreno, encuentra criaturas y gánate su confianza. ¿Quién te acompaña?</p><div class="lista">${['jarilla', 'gotacol', 'tejarudo'].map(e => `<button data-e="${e}">${ESPECIES[e].s}${ESPECIES[e].n}<br>${tipo(e)}</button>`).join('')}</div><p>Sol vence a Rocío, Rocío a Piedra y Piedra a Sol.</p>`);
+  abre(`<h2>Algo se mueve en la maleza</h2><p>Camina por la hierba alta de tu terreno, encuentra criaturas y gánate su confianza. ¿Quién te acompaña?</p><div class="lista">${['ascuruga', 'lotocroa', 'nutrial'].map(e => `<button data-e="${e}">${ESPECIES[e].s}${ESPECIES[e].n}<br>${tipo(e)}</button>`).join('')}</div><p>Brasa vence a Tierra, Tierra a Marea y Marea a Brasa. Hay dos tipos más ahí fuera.</p>`);
   $('hojaIn').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { G.equipo = [nuevo(b.dataset.e, 3)]; G.activo = 0; G.vistos[b.dataset.e] = 2; guarda(); cierra(); avisa('Prueba con el mando, o pulsa «Usar GPS» y sal al terreno.', 6000); });
 }
 function cuaderno() {
   const n = Object.values(G.vistos).filter(v => v === 2).length;
   abre(`<h2>Cuaderno</h2><p>${n} de ${Object.keys(ESPECIES).length} especies amigas. Toca a quien quieras llevar delante.</p><div class="lista">${G.equipo.map((b, i) => `<button data-i="${i}" class="${i === G.activo ? 'act' : ''}">${ESPECIES[b.e].s}${ESPECIES[b.e].n} nv. ${b.nv}<br>${tipo(b.e)} ${b.v}/${vidaMax(b)}</button>`).join('')}</div><p>Para curar a todos, pasa junto a la casa.</p><h2>Especies</h2><div class="lista">${Object.entries(ESPECIES).map(([k, e]) => `<button data-k="${k}" class="${G.vistos[k] ? '' : 'no'}">${e.s}${G.vistos[k] ? e.n : '¿?'}</button>`).join('')}</div><p id="dato"></p><div class="pie">${modo === 'gps' ? '<button id="reCal">Volver a calibrar el GPS</button>' : ''}<button class="ok" id="cerrar">Volver al mapa</button></div>`);
   $('hojaIn').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { G.activo = +b.dataset.i; guarda(); const y = $('hoja').scrollTop; cuaderno(); $('hoja').scrollTop = y; });
-  $('hojaIn').querySelectorAll('[data-k]').forEach(b => b.onclick = () => $('dato').textContent = G.vistos[b.dataset.k] ? ESPECIES[b.dataset.k].d : 'Aún no la has visto.');
+  $('hojaIn').querySelectorAll('[data-k]').forEach(b => b.onclick = () => $('dato').textContent = G.vistos[b.dataset.k] ? `${ESPECIES[b.dataset.k].d} ${ESPECIES[b.dataset.k].t}: fuerte contra ${VENCE[ESPECIES[b.dataset.k].t].join(' y ')}.` : 'Aún no la has visto.');
   $('cerrar').onclick = cierra; if ($('reCal')) $('reCal').onclick = () => { cierra(); calibra(); };
 }
 $('bCuaderno').onclick = cuaderno;
@@ -284,7 +286,7 @@ async function ataca(a, b, esp, aId, bId) {
   await di(`${ea.n} usa ${esp ? ea.esp : 'Empujón'}.`, 650);
   $(aId).style.setProperty('--d', aId === 'bMio' ? '40px' : '-40px'); $(aId).classList.add('pega'); await espera(300); $(aId).classList.remove('pega');
   if (esp && Math.random() > .78) return di('¡Ha fallado!', 800);
-  const m = !esp ? 1 : VENCE[ea.t] === eb.t ? 1.5 : VENCE[eb.t] === ea.t ? .7 : 1;
+  const m = !esp ? 1 : VENCE[ea.t].includes(eb.t) ? 1.5 : VENCE[eb.t].includes(ea.t) ? .7 : 1;
   b.v = Math.max(0, b.v - Math.round((4 + a.nv * 1.1 + ea.atq) * (esp ? 1.5 : 1) * m * az(.85, 1.15)));
   pip(m > 1 ? 220 : 160); navigator.vibrate?.(40); $(bId).classList.add('dano'); fichas(); await espera(400); $(bId).classList.remove('dano');
   if (m !== 1) await di(m > 1 ? '¡Le ha dolido mucho!' : 'Apenas lo nota.', 800);
