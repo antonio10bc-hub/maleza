@@ -9,3 +9,7 @@ Juego web para móvil: caminas con GPS por la hierba alta de un terreno pequeño
 - La partida y la calibración del GPS se guardan solo en el móvil. **No subir coordenadas al repo.**
 - Medida del mapa 0, dibujado a mano: `ESCALA` en `juego.js` (metros por píxel de la foto, estimada).
 - Necesita HTTPS para que el navegador dé la ubicación.
+
+## Estilo
+
+Tinta marrón oscura (`TINTA`), luz desde arriba a la izquierda, tres tonos por volumen, colores de `PALETA` y textura de pincel. Las piezas (`arbol`, `casa`, `brizna`, `escena`) están en `pintor.js` y las usan todos los mapas y los combates.

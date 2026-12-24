@@ -1,6 +1,6 @@
 @font-face{font-family:Fredoka;src:url(fonts/fredoka-latin-700-normal.woff2);font-weight:700}
 @font-face{font-family:Nunito;src:url(fonts/nunito-latin-800-normal.woff2);font-weight:800}
-:root{--ink:#35211a;--papel:#fff4dc;--rojo:#d9482b;--ok:#3f7d3a}
+:root{--ink:#2b1b17;--papel:#fff4dc;--rojo:#d9482b;--ok:#3f7d3a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#c69a68;color:var(--ink);font:800 16px/1.4 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
@@ -18,12 +18,13 @@ header b{color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
 #aviso:empty{display:none}
 nav{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:8px;max-width:520px;margin:auto}
 nav button{flex:1;font-size:15px;line-height:1.15}
-#joy{position:fixed;left:50%;margin-left:-60px;bottom:calc(90px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#35211a55;border:3px solid var(--ink);touch-action:none}
+#joy{position:fixed;left:50%;margin-left:-60px;bottom:calc(90px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#2b1b1755;border:3px solid var(--ink);touch-action:none}
 #joy i{position:absolute;left:33px;top:33px;width:48px;height:48px;border-radius:50%;background:var(--papel);border:3px solid var(--ink)}
 section{position:fixed;inset:0;z-index:5}
 #combate{display:flex;flex-direction:column;background:#7ea63f;animation:entra .35s}
 @keyframes entra{from{clip-path:circle(0 at 50% 50%)}to{clip-path:circle(100% at 50% 50%)}}
-.escena{flex:1;position:relative;overflow:hidden;background:radial-gradient(60% 13% at 70% 47%,#5c8330 98%,#0000),radial-gradient(60% 13% at 28% 91%,#5c8330 98%,#0000),linear-gradient(#f3cf86 30%,#7ea63f 30%)}
+.escena{flex:1;position:relative;overflow:hidden;background:#a4bf5c}
+#fondo{position:absolute;inset:0;width:100%;height:100%}
 .bicho{position:absolute;width:min(46%,30vh);aspect-ratio:1}
 .bicho img{width:100%;height:100%;object-fit:contain;animation:res 2.2s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes res{50%{transform:scale(1.03,.96)}}
@@ -45,7 +46,7 @@ section{position:fixed;inset:0;z-index:5}
 .ritmo{grid-column:1/-1;position:relative;height:38px;border:3px solid var(--papel);border-radius:12px;background:#75503c;overflow:hidden}
 .ritmo b{position:absolute;top:0;bottom:0;background:#8fc951}.ritmo i{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff}
 .ancho{grid-column:1/-1}
-#hoja{background:#35211acc;overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 14px 24px;display:grid;place-items:center}
+#hoja{background:#2b1b17cc;overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 14px 24px;display:grid;place-items:center}
 #hojaIn{background:var(--papel);border:3px solid var(--ink);border-radius:20px;padding:18px;width:100%;max-width:520px}
 h2{margin:0 0 8px}#hojaIn p{margin:0 0 14px}
 .lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin-bottom:16px}
