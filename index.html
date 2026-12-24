@@ -10,8 +10,9 @@
 </head>
 <body>
 <canvas id="mapa" aria-label="Mapa del terreno"></canvas>
-<header><b id="titulo">Maleza</b><span id="senal" role="status">Sin GPS</span></header>
+<header><b id="titulo">Maleza</b><span id="senal" role="status">Sin GPS</span><button id="bAjustes" aria-label="Ajustes"><img src="arte/ajustes.webp" alt="" width="240" height="240"></button></header>
 <div id="chips"><div id="oro" hidden></div><div id="enfria" hidden></div><p id="aviso" role="status"></p></div>
+<div id="espera" role="status" hidden><b></b><p></p></div>
 <div id="joy" hidden><i></i></div>
 <small id="credito" hidden>PNOA CC-BY 4.0 scne.es · OpenFreeMap © OpenMapTiles · © OpenStreetMap</small>
 <nav id="barra">
@@ -25,6 +26,12 @@
   <button id="eBorrar">Borrar todas</button>
   <button id="eReset">Las de fábrica</button>
   <button id="eListo" class="ok">Listo</button>
+</nav>
+<nav id="barraZona" hidden>
+  <button id="zMano">A mano</button>
+  <button id="zCirc">Círculo</button>
+  <button id="zBorra">Borrar todas</button>
+  <button id="zListo" class="ok">Listo</button>
 </nav>
 <nav id="barraCal" hidden>
   <button id="cNo">Cancelar</button>
@@ -42,13 +49,19 @@
   </div>
 </section>
 <section id="hoja" hidden><div id="hojaIn"></div></section>
+<section id="final" hidden aria-label="Final de la partida"></section>
 <div id="reto" role="alertdialog" aria-live="assertive" hidden></div>
+<script src="sonido-datos.js"></script>
+<script src="sonido.js"></script>
 <script src="mapas.js"></script>
+<script src="arte-datos.js"></script>
+<script src="arte.js"></script>
 <script src="pintor.js"></script>
 <script src="piezas.js"></script>
 <script src="red.js"></script>
 <script src="sala.js"></script>
 <script src="juego.js"></script>
+<script src="final.js"></script>
 <script src="grupo.js"></script>
 </body>
 </html>

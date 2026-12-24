@@ -139,11 +139,15 @@ const Mapas = {
   },
 
   /* ---------- Cajas ---------- */
-  cuantas: m => Math.max(4, Math.min(24, Math.round(area(m.lim || circulo(m.r * .96)) / 2500))),
+  // Con zonas dibujadas (m.zonas), las cajas solo salen dentro de ellas.
+  util: m => m.zonas?.length ? m.zonas.reduce((s, z) => s + area(z), 0) : area(m.lim || circulo(m.r * .96)),
+  cuantas(m) { return Math.max(4, Math.min(24, Math.round(this.util(m) / (m.zonas?.length ? 900 : 2500)))); },
   // Reparte n cajas lejos entre sí y de «evita», fuera de edificios, vías, agua, tejados y sombras.
   sitios(m, foto, n, evita = []) {
-    const lim = m.lim || circulo(m.r * .96), sep = Math.min(28, Math.sqrt(area(lim) / this.cuantas(m)) * .55);
-    const xs = lim.map(p => p[0]), ys = lim.map(p => p[1]), az = (a, b) => a + Math.random() * (b - a);
+    const lim = m.lim || circulo(m.r * .96), zonas = m.zonas?.length ? m.zonas : null, sep = Math.min(28, Math.sqrt(this.util(m) / this.cuantas(m)) * .55);
+    const cajon = l => { const xs = l.map(p => p[0]), ys = l.map(p => p[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
+    const donde = (zonas || [lim]).map(l => ({ l, c: cajon(l), a: area(l) })), total = donde.reduce((s, z) => s + z.a, 0), sortea = () => { let r = Math.random() * total; return donde.find(z => (r -= z.a) <= 0) || donde[0]; };
+    const az = (a, b) => a + Math.random() * (b - a);
     let px = null; if (foto) { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(foto, 0, 0, 512, 512); px = g.getImageData(0, 0, 512, 512).data; }
     const bueno = ([x, y]) => { if (!px) return true; const f = v => Math.max(0, Math.min(511, (v / m.r + 1) * 256 | 0)), i = (f(y) * 512 + f(x)) * 4, [r, g, b] = [px[i], px[i + 1], px[i + 2]]; return Math.max(r, g, b) > 62 && r < g * 1.3 && b < r + 28; };
     const puestas = [...evita], sal = [];
@@ -151,10 +155,11 @@ const Mapas = {
       let mejor = null, mp = -1;
       for (let k = 0; k < 900; k++) {
         if (k === 600 && mejor) break; // si no hay buen sitio, se relaja
-        const p = [az(Math.min(...xs), Math.max(...xs)), az(Math.min(...ys), Math.max(...ys))], facil = k >= 600;
+        const { l: z, c: b } = sortea(), p = [az(b[0], b[1]), az(b[2], b[3])], facil = k >= 600;
+        if (zonas && (!dentro(p, z) || dist(p, borde(p, z)) < .5)) continue;
         if (!dentro(p, lim) || dist(p, borde(p, lim)) < 1.5 || enAgua(p, m.agua)) continue;
         const d = Math.min(...puestas.map(q => dist(p, q)), 70); if (d < sep * (facil ? .4 : 1)) continue;
-        if (m.edif.some(e => dentro(p, e) || dist(p, borde(p, e)) < 1.5) || m.caminos.some(([a, l]) => dist(p, cerca(p, l)) < Math.abs(a) / 2 + 1)) continue;
+        if (m.edif.some(e => dentro(p, e) || dist(p, borde(p, e)) < 1.5) || m.caminos.some(([a, l]) => !(zonas && a > 0 && a < 5) && dist(p, cerca(p, l)) < Math.abs(a) / 2 + 1)) continue;
         if (!facil && ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => bueno([p[0] + a, p[1] + b]))) continue;
         const pt = d / 70 + Math.random() * .4; if (pt > mp) mp = pt, mejor = p;
       }

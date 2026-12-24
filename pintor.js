@@ -74,7 +74,7 @@ const Pintor = {
       const cx = i % N, cy = i / N | 0, z = this.azar(cx, cy), R = Math.min(q * this.C * 1.15, 2.6 + z * 1.6), h = Math.ceil(R * 1.25 / this.C);
       for (let y = Math.max(0, cy - h); y <= Math.min(N - 1, cy + h); y++) for (let x = Math.max(0, cx - h); x <= Math.min(N - 1, cx + h); x++) if ((x - cx) ** 2 + (y - cy) ** 2 < h * h) tapado[y * N + x] = 1;
       const p = [cx * this.C - S.r, cy * this.C - S.r], f = this.color(S, p), seco = f[0] > f[1] * 1.02;
-      S.arboles.push([p[0], p[1], R, this.mezcla(PALETA.copas[seco ? 3 : z * 3 | 0], f, .15)]);
+      S.arboles.push([p[0], p[1], R, this.mezcla(PALETA.copas[seco ? 3 : z * 3 | 0], f, .15), seco ? 3 : z * 3 | 0]);
     }
     S.arboles.sort((a, b) => a[1] - b[1]);
   },
@@ -120,9 +120,10 @@ const Pintor = {
   },
   textura(g, x, y, w, h, metros) { const p = g.createPattern(this.pincel(), 'repeat'); p.setTransform(new DOMMatrix().scale(metros / 256)); g.fillStyle = p; g.fillRect(x, y, w, h); },
   copa(g, x, y, R, f, n) { const q = (i, k) => [x + Math.cos(f + i / n * 6.2832) * R * k, y + Math.sin(f + i / n * 6.2832) * R * k]; g.beginPath(); g.moveTo(...q(0, .9)); for (let i = 0; i < n; i++) g.quadraticCurveTo(...q(i + .5, 1.24), ...q(i + 1, .9)); g.closePath(); },
-  arbol(g, x, y, R, col, lejos) {
+  arbol(g, x, y, R, col, lejos, i = Math.max(0, PALETA.copas.indexOf(col))) { // i: cuál de los cuatro dibujos
     const f = x + y, n = 7 + (R | 0);
     g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + R * .3, y + R * .42, R, R * .9, 0, 0, 7); g.fill();
+    if (Arte.pinta(g, 'arbol' + i, x, y, R * 2.16, .5, .5)) return;
     if (lejos) { g.beginPath(); g.arc(x, y, R, 0, 7); } else this.copa(g, x, y, R, f, n);
     g.fillStyle = this.rgb(col, .72); g.fill(); g.strokeStyle = TINTA; g.lineWidth = lejos ? .22 : .13; g.stroke();
     if (lejos) { g.fillStyle = this.rgb(col); g.beginPath(); g.arc(x - R * .12, y - R * .14, R * .76, 0, 7); g.fill(); g.fillStyle = this.rgb(col, 1.25); g.beginPath(); g.arc(x - R * .28, y - R * .32, R * .4, 0, 7); g.fill(); return; }
@@ -176,6 +177,11 @@ const Pintor = {
       const z = this.azar(x, y); if (z > .22) continue;
       const i = Math.max(0, (y + r) / this.C | 0) * S.N + Math.max(0, (x + r) / this.C | 0), a = x + z * 4, b = y + this.azar(y, x);
       if (S.mojado[i]) continue;
+      if (Arte.hojas.mapa) {
+        if (S.campos.prado[i] > 130) { if (z < .02) Arte.pinta(g, z < .01 ? 'flor0' : 'flor1', a, b, .62); else if (z < .13) Arte.pinta(g, 'hierba', a, b, .75 + z * 3); }
+        else if (z < .05) { const q = .4 + z * 9; g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(a + .05, b - q * .1, q * .55, q * .3, 0, 0, 7); g.fill(); Arte.pinta(g, 'piedra', a, b, q); }
+        continue;
+      }
       if (S.campos.prado[i] > 130) {
         g.strokeStyle = '#5f7f33'; g.lineWidth = .09; g.beginPath(); g.moveTo(a - .22, b - .3); g.lineTo(a, b); g.lineTo(a + .04, b - .42); g.moveTo(a, b); g.lineTo(a + .26, b - .28); g.stroke();
         if (z < .025) { g.fillStyle = z < .012 ? '#fff6dc' : '#f7c948'; g.strokeStyle = TINTA; g.lineWidth = .05; g.beginPath(); g.arc(a + .5, b - .2, .13, 0, 7); g.fill(); g.stroke(); }
@@ -199,7 +205,7 @@ const Pintor = {
     const casas = S.casas.filter(([e]) => ver(e));
     for (const [e] of casas) this.sombraCasa(g, e);
     for (const [e, col] of casas) this.casa(g, e, col, lejos);
-    for (const [x, y, R, col] of S.arboles) if (x > x0 - 6 && x < x0 + lado + 6 && y > y0 - 6 && y < y0 + lado + 6) this.arbol(g, x, y, R, col, lejos);
+    for (const [x, y, R, col, i] of S.arboles) if (x > x0 - 6 && x < x0 + lado + 6 && y > y0 - 6 && y < y0 + lado + 6) this.arbol(g, x, y, R, col, lejos, i);
     pon(.06);
   },
   // Fondo de los combates, con las mismas piezas del mapa.
@@ -214,17 +220,19 @@ const Pintor = {
       g.fillStyle = '#74903c'; g.beginPath(); g.ellipse(x + .2, y + .35, R, R * .27, 0, 0, 7); g.fill(); g.strokeStyle = TINTA; g.lineWidth = .12; g.stroke();
       g.fillStyle = '#c3d97c'; g.beginPath(); g.ellipse(x, y, R, R * .27, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + .5, y + .1, R * .55, R * .13, 0, 0, 7); g.fill();
     }
-    for (let i = 0; i < 46; i++) { const y = hz + 1 + (H - hz) * i / 46, x = Math.random() * 22; if (Math.hypot(x - 15.2, (y - H * .5) * 3.5) > 6.6 && Math.hypot(x - 6.6, (y - H * .93) * 3.5) > 7.4) this.brizna(g, x, y, Math.random(), 0); }
+    for (let i = 0; i < 46; i++) { const y = hz + 2 + (H - hz) * i / 46, x = Math.random() * 22; if (Math.hypot(x - 15.2, (y - H * .5) * 3.5) > 6.6 && Math.hypot(x - 6.6, (y - H * .93) * 3.5) > 7.4) this.brizna(g, x, y, Math.random(), 0); }
   },
   // Caja de cartón, de algo más de un metro para que se vea de lejos.
   caja(g, x, y, k, t, oro) {
     const b = Math.abs(Math.sin(t / 420 + x)) * .12, q = (col, ...p) => { g.beginPath(); p.forEach(([a, c], i) => i ? g.lineTo(a, c) : g.moveTo(a, c)); g.closePath(); g.fillStyle = col; g.fill(); }, o = t / 1400 % 1;
     g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round'; g.strokeStyle = (oro ? '#ffd84a' : '#fff4dc'); g.lineWidth = .14; g.globalAlpha = 1 - o; g.beginPath(); g.ellipse(.15, 0, .9 + o * 1.3, .4 + o * .6, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
     g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(.25, .02, 1.05, .32, 0, 0, 7); g.fill(); g.translate(0, -b); g.strokeStyle = TINTA; g.lineWidth = .1;
+    if (Arte.pinta(g, oro ? 'oro' : 'caja', .07, .06, 1.8)) return g.restore();
     q((oro ? '#ffc928' : '#d39a5b'), [-.75, -.95], [.4, -.95], [.4, 0], [-.75, 0]); g.stroke(); q((oro ? '#d18e12' : '#a8703a'), [.4, -.95], [.9, -1.28], [.9, -.35], [.4, 0]); g.stroke(); q((oro ? '#ffe58a' : '#e9bb80'), [-.75, -.95], [-.25, -1.28], [.9, -1.28], [.4, -.95]); g.stroke();
     q((oro ? '#e0533a' : '#f6e3b8'), [-.28, -.95], [.22, -1.28], [.44, -1.28], [-.06, -.95]); q((oro ? '#e0533a' : '#f6e3b8'), [-.28, -.95], [-.06, -.95], [-.06, -.6], [-.28, -.6]); g.strokeStyle = (oro ? '#9a6208' : '#8a5628'); g.beginPath(); g.moveTo(-.6, -.2); g.lineTo(-.3, -.2); g.stroke(); g.restore();
   },
   brizna(g, x, y, z, w) {
+    if (Arte.pinta(g, 'mata', x, y, .9 + z * .5)) return;
     const h = .85 + z * .35;
     g.beginPath(); g.moveTo(x - .42, y); g.quadraticCurveTo(x - .32, y - .5, x - .5 + w, y - h); g.quadraticCurveTo(x - .12, y - .7, x - .1, y - .42); g.quadraticCurveTo(x - .06, y - .9, x + .04 + w, y - h - .35); g.quadraticCurveTo(x + .16, y - .8, x + .14, y - .42); g.quadraticCurveTo(x + .24, y - .7, x + .52 + w, y - h + .08); g.quadraticCurveTo(x + .34, y - .4, x + .42, y); g.closePath();
     g.fillStyle = z > .66 ? '#4d8a34' : z > .33 ? '#64a03a' : '#7fb846'; g.fill(); g.strokeStyle = '#27421f'; g.lineWidth = .06; g.stroke();

@@ -26,7 +26,15 @@ Tres piezas iguales de la reserva se fusionan en una del nivel siguiente (`fusio
 Hasta 10 móviles en una sala. Se entra con el QR o el enlace, que lleva la clave tras la `#`.
 - `red.js`: la red de Pique (MQTT, servidores públicos gratuitos) con todo cifrado (AES-GCM): por ahí viajan posiciones. No quitar el cifrado.
 - `sala.js`: reglas (`Reglas`, sin pantalla ni red) y sala (`Sala`): el anfitrión tiene el estado y lo difunde; si calla unos 9 s, sigue otro. Las acciones van numeradas y se repiten hasta que constan. Tiempos arriba: `ENFRIA`, `REVANCHA`, `T_RETO`, `T_TURNO`.
-- `grupo.js`: portada, vestíbulo, los demás en el mapa, retos, ranking y podio.
+- `grupo.js`: portada, vestíbulo, los demás en el mapa, retos y ranking.
+- `final.js`: secuencia de fin de partida (recuento, clasificación, campeón y datos curiosos), al mismo tiempo en todos los móviles.
 - Si cambia el formato de los mensajes, subir `PROTO`.
 - Probar: `node tests/reglas.js`. Con `?net=local&yo=a` (y `yo=b`…) varias pestañas del mismo navegador juegan sin internet.
 - Límite: el anfitrión se fía de lo que dice cada móvil sobre dónde está.
+- `demo.html` + `demo-bot.js`: varios móviles en una página, el tuyo y los de los bots, sin servidores. No toca la partida guardada (`DEMO` en `juego.js`).
+- Sala: misma composición que la de Pique (`vestibulo()` en `grupo.js`). Los bots los mueve el anfitrión (`Bots` en `sala.js`) con las mismas reglas que una persona.
+- Zonas: el anfitrión dibuja dónde salen las cajas (`zonas()` en `juego.js`, `m.zonas`). Solo se ven al dibujarlas, nunca en partida. `vz` marca la versión, para que lleguen a los demás.
+- No se puede retar hasta pasados 3 minutos (`TREGUA` en `sala.js`).
+- Demo: `demo.html` (varios móviles) y `demo.html?solo` (solo el tuyo, contra bots). Sus botones de arriba ganan un combate, ganan la partida o la terminan al momento; están en `Prueba`, en `demo-bot.js`, y no salen en el juego normal.
+- Audio: `sonido.js` es el motor de Cubilete; la música y los efectos se componen en `tools/audio/` y se generan con `node tools/audio/render.mjs` (solo macOS), que escribe `audio/` y `sonido-datos.js`. Música y sonidos se apagan por separado en Ajustes.
+- Arte: `arte.js` pinta los dibujos. Vienen de `arte/lamina-gemini.jpg` (8 × 6 casillas sobre magenta), y `tools/arte/recorta.js` los recorta y genera los `.webp` y `arte-datos.js`. `arte/lamina-iconos.png` es la lámina anterior y `arte/instrucciones-gemini.md`, el texto con el que se rehízo.

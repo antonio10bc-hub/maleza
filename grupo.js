@@ -1,22 +1,26 @@
 'use strict';
-// Pantallas del juego en grupo: portada, sala, los demás en el mapa, retos, ranking y podio.
+// Pantallas del juego en grupo: portada, sala, los demás en el mapa, retos y ranking. El final de partida va en final.js.
 // El estado manda: llega de sala.js y aquí solo se pinta y se piden acciones con Sala.haz().
-const S = Sala.S, MEDALLA = '<svg viewBox="0 0 24 24" aria-hidden="true" stroke="#2b1b17" stroke-width="1.8" stroke-linejoin="round"><path d="M7 2h10l-3 8h-4z" fill="#d9482b"/><circle cx="12" cy="15" r="7" fill="#ffd84a"/><path d="M12 11.5l1.1 2.2 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z" fill="#fff4dc" stroke-width="1"/></svg>';
+const S = Sala.S, MEDALLA = Arte.img('medalla');
 let faseVista = null, cargado = 0, creando = false, oroVisto = 0, notiVista = 0, cajaVista = null, dv = null, noVisto = 0, retoVisto = 0, pulsado = false, htmlDe = '', salaRed = '', avisado = 0;
 const vistos = new Map(); // dónde se está dibujando a cada uno
 addEventListener('pointerdown', () => pulsado = true, true); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => pulsado = false, 60), true);
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 const enlace = () => `${location.origin}${location.pathname}#s=${S.clave}`;
 const puesto = l => [...l].sort((a, b) => b.ch - a.ch || a.de - b.de || a.n.localeCompare(b.n));
-const pin = j => `<i class="pin" style="background:${COLORES[j.c]}"></i>`;
+// Puesto de cada uno: los empatados comparten número.
+const lugar = (l, y) => 1 + l.filter(j => j.ch > y.ch || j.ch === y.ch && j.de < y.de).length;
+// Color de la persona, con la letra que mejor se lea encima
+const luz = h => { const [a, b, d] = [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * a + .7152 * b + .0722 * d; };
+const tinte = j => `--c:${COLORES[j.c]};--t:${luz(COLORES[j.c]) > .205 ? '#2b1b17' : '#fff'}`;
 // Hoja viva: se repinta solo si cambia, y nunca con el dedo encima.
 function hoja(n, html, ata) {
   if (hojaDe === n && htmlDe === html) return;
   const y = hojaDe === n ? $('hojaIn').querySelector('.rueda')?.scrollTop || 0 : 0;
-  abre(html); hojaDe = n; htmlDe = html; ata(); const q = $('hojaIn').querySelector('.rueda'); if (q) q.scrollTop = y;
+  abre(html); $('hoja').className = n === 'vestibulo' ? 'lob' : ''; hojaDe = n; htmlDe = html; ata(); const q = $('hojaIn').querySelector('.rueda'); if (q) q.scrollTop = y;
 }
 const alTocar = (a, f) => $('hojaIn').querySelectorAll(`[data-${a}]`).forEach(b => b.onclick = () => f(b.dataset[a], b));
-const seguro = (id, f) => { const b = $(id); if (b) b.onclick = () => { if (b.dataset.si) return f(); b.dataset.si = 1; b.textContent = '¿Seguro? Toca otra vez'; }; };
+const seguro = (id, f) => { const b = $(id); if (b) b.onclick = () => { if (b.dataset.si) return f(); b.dataset.si = 1; b.classList.add('peligro'); b.textContent = '¿Seguro? Toca otra vez'; }; };
 
 /* ---------- Entrar ---------- */
 function portada() {
@@ -38,7 +42,7 @@ function alEntrar() {
   if (!S.ok) { abre('<h2>Entrando en la sala…</h2><p id="eTxt" role="status">Buscando al anfitrión.</p><div class="pie"><button id="eNo">Cancelar</button></div>'); hojaDe = 'entrando'; $('eNo').onclick = salir; } else estado();
 }
 function salir() {
-  Sala.sal(); I = G; dv = null; oro = null; creando = false; faseVista = null; quitaHash(); $('reto').hidden = $('combate').hidden = $('enfria').hidden = true; $('titulo').textContent = 'Maleza'; ocupado = false;
+  Sala.sal(); Final.para(); I = G; dv = null; oro = null; creando = false; faseVista = null; quitaHash(); editaNom = false; marcaZonas = null; cuantos = 0; $('reto').hidden = $('combate').hidden = $('enfria').hidden = $('espera').hidden = true; $('titulo').textContent = 'Maleza'; ocupado = false;
   ponCasa(); usaMapa(G.actual); portada();
 }
 const fuera = t => { salir(); abre(`<h2>Fuera de la sala</h2><p>${esc(t)}</p><div class="pie"><button class="ok" id="fOk">Vale</button></div>`); $('fOk').onclick = portada; };
@@ -46,9 +50,10 @@ const fuera = t => { salir(); abre(`<h2>Fuera de la sala</h2><p>${esc(t)}</p><di
 /* ---------- Mapa común ---------- */
 async function carga(m) {
   await usaMapa(null, m); if (D !== m) return;
+  if (marcaZonas?.id === m.id) { const p = marcaZonas.pega; marcaZonas = null; if (S.sala?.fase === 'sala') zonasSala(p); }
   cargado = m.id; Sala.haz({ k: 'listo', m: m.id });
 }
-const mundo = () => D === S.mapa && cargado === D?.id ? { cuantas: Mapas.cuantas(D), sitios: (n, evita) => Mapas.sitios(D, foto, n, [D.camp, ...evita]) } : null;
+const mundo = () => D === S.mapa && cargado === D?.id ? { camp: D.camp, pasa: (p, q) => dentro(q, limite) && (!D.edif.some(e => dentro(q, e)) || D.edif.some(e => dentro(p, e))), cuantas: Mapas.cuantas(D), sitios: (n, evita) => Mapas.sitios(D, foto, n, [D.camp, ...evita]) } : null;
 function pideCaja(k) { const y = Sala.mio(); if (S.sala.fase !== 'juego' || Sala.ocupada() || k !== oro && y.enf > 0) return; Sala.haz({ k: 'coge', i: k.i }); }
 function otros(t, dt, cosas) {
   if (S.sala?.fase !== 'juego' || cargado !== S.sala.mapa) return;
@@ -70,12 +75,12 @@ function estado() {
   if (S.mapa && S.mapa.id === r.mapa && D !== S.mapa) carga(S.mapa); else if (cargado && cargado === r.mapa && y.l !== cargado && !Sala.ocupada() && !S.host) Sala.haz({ k: 'listo', m: cargado });
   if (!Sala.ocupada()) { I.piezas = { ...y.pz }; I.seis = [...y.seis]; }
   oro = r.oro;
-  if (oro && oro.i !== oroVisto) { oroVisto = oro.i; avisa('¡Caja dorada para el primero que llegue!', 5000); navigator.vibrate?.([80, 60, 80, 60, 200]); pip(659, 784, 988, 1319); }
+  if (oro && oro.i !== oroVisto) { oroVisto = oro.i; avisa('¡Caja dorada para el primero que llegue!', 5000); navigator.vibrate?.([80, 60, 80, 60, 200]); suena('oro'); }
   if (r.noti && r.noti.n !== notiVista) { notiVista = r.noti.n; if (faseVista === 'juego' && !r.noti.id.includes(S.id)) avisa(r.noti.t, 4500); }
   if (r.fase !== faseVista) {
     const antes = faseVista; faseVista = r.fase; creando = false;
-    if (r.fase === 'juego') { cierra(); entero = false; cajaVista = y.ult?.n ?? 0; avisado = 0; r.mando ? ponCasa() : ponGPS(); if (antes === 'sala') { avisa('¡A por las cajas!', 4000); pip(523, 659, 784); navigator.vibrate?.(200); } }
-    if (r.fase === 'fin') { pip(784, 988, 1175, 1568); navigator.vibrate?.([200, 100, 200]); }
+    if (r.fase === 'juego') { cierra(); entero = false; tregua = r.tregua > 0; pos = 0; cajaVista = y.ult?.n ?? 0; avisado = 0; r.mando ? ponCasa() : ponGPS(); if (antes === 'sala') { avisa('¡A por las cajas! En 3 minutos se podrá retar.', 5000); suena('empieza'); navigator.vibrate?.(200); } }
+    if (r.fase === 'fin') { if (dv) { dv.gana = false; cierraDuelo(); } cierra(); Final.empieza(r); } else Final.para(); // corta lo que hubiera: el final es para todos a la vez
   }
   if (r.fase === 'juego' && y.ult && y.ult.n !== cajaVista) { cajaVista = y.ult.n; if ($('combate').hidden) abreCaja(y.ult); }
   duelos(); if (!hojaDe || hojaDe === 'entrando') vivas_();
@@ -83,8 +88,8 @@ function estado() {
 // Hojas que se refrescan solas
 function vivas_() {
   const r = S.sala; if (!S.ok || !r || pulsado) return;
-  if (r.fase === 'sala') { if (!creando) vestibulo(); }
-  else if (r.fase === 'fin') { if (!dv) podio(); }
+  if (r.fase === 'sala') { if (!creando) vestibulo(); else if (hojaDe === 'invita') hojaInvita(); }
+  else if (r.fase === 'fin') Final.pie();
   else if (hojaDe === 'ranking') ranking(); else if (hojaDe === 'retar') retar(); else if (hojaDe === 'sala') hojaSala();
 }
 function tic() {
@@ -92,10 +97,44 @@ function tic() {
   const juega = r.fase === 'juego';
   if (juega && cargado === r.mapa && !lejos && (modo === 'casa' || !primera)) Sala.aqui(...yo);
   const t = juega ? mmss(r.queda) : 'Maleza'; if ($('titulo').textContent !== t) $('titulo').textContent = t;
-  for (const m of [300, 60]) if (juega && r.queda <= m && r.queda > m - 3 && avisado !== m) { avisado = m; avisa(m === 300 ? 'Quedan 5 minutos.' : '¡Último minuto!', 4000); pip(440, 440); }
-  const e = juega && y.enf > 0 ? `Otra caja en ${Math.ceil(y.enf)} s` : ''; $('enfria').hidden = !e; if ($('enfria').textContent !== e) $('enfria').textContent = e;
+  for (const m of [300, 60]) if (juega && r.queda <= m && r.queda > m - 3 && avisado !== m) { avisado = m; avisa(m === 300 ? 'Quedan 5 minutos.' : '¡Último minuto!', 4000); suena('aviso'); }
+  const k = juega && cargado === r.mapa && libre() && !lejos && I.piezas && (modo === 'casa' || !primera) && encima(yo), no = k && k !== oro && y.enf > 0;
+  if (no && $('espera').hidden) { navigator.vibrate?.(40); suena('espera'); } $('espera').hidden = !no;
+  if (no) { const n = Math.ceil(y.enf); $('espera').firstElementChild.textContent = n + ' s'; $('espera').querySelector('p').textContent = `No puedes coger otra caja en ${n} segundo${n === 1 ? '' : 's'}`; } else if (k) pideCaja(k); // ya se puede y sigues encima
+  if (tregua && juega && !(r.tregua > 0)) { tregua = false; avisa('¡Ya se puede retar!', 5000); suena('empieza'); navigator.vibrate?.([80, 60, 200]); llama($('bCompite'), 5000); }
+  botones(r, y, juega);
+  const e = juega && !no && y.enf > 0 ? `Otra caja en ${Math.ceil(y.enf)} s` : ''; $('enfria').hidden = !e; if ($('enfria').textContent !== e) $('enfria').textContent = e;
   if (S.hay === false && salaRed !== 'mal') { salaRed = 'mal'; avisa('Sin conexión. Reconectando…', 0); } else if (S.hay && salaRed === 'mal') { salaRed = ''; avisa('Conectado otra vez.'); }
   duelos(); vivas_();
+}
+
+/* ---------- Botones de abajo y medalla ---------- */
+let tregua = false, pos = 0, volando = false;
+function botones(r, y, juega) {
+  if (!juega) return;
+  rotula($('bCompite'), r.tregua > 0 ? `<b>${mmss(r.tregua)}</b><small>Retar</small>` : 'Retar');
+  if (dv || volando) return; // el puesto cambia a la vista, no detrás del combate
+  const n = lugar(r.jug, y), b = $('bMapas'); if (!rotula(b, `<b>${n}.º</b><small>Ranking</small>`) || !pos || n === pos) { pos = n; return; }
+  const sube = n < pos; pos = n; b.classList.remove('sube', 'baja'); void b.offsetWidth; b.classList.add(sube ? 'sube' : 'baja'); clearTimeout(b.tPos); b.tPos = setTimeout(() => b.classList.remove('sube', 'baja'), 5000);
+  suena(sube ? 'sube' : 'baja');
+}
+// La chapa ganada sale en el centro y vuela al botón del ranking.
+async function vuelaMedalla() {
+  volando = true; const el = document.createElement('div'); el.id = 'vuelo'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = `<i></i>${MEDALLA}`; document.body.append(el);
+  const fin = (a, ms) => Promise.race([a.finished.catch(() => {}), espera(ms + 300)]), svg = el.querySelector('img'), halo = el.querySelector('i');
+  try {
+    suena('medalla'); navigator.vibrate?.([50, 40, 120]);
+    if (quieto) await espera(900);
+    else {
+      halo.animate([{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1) rotate(40deg)', offset: .4 }, { opacity: 0, transform: 'scale(1.3) rotate(110deg)' }], { duration: 1350, fill: 'both' });
+      await fin(svg.animate([{ transform: 'scale(0) rotateY(0)' }, { transform: 'scale(1.3) rotateY(540deg)', offset: .55 }, { transform: 'scale(1) rotateY(720deg)', offset: .75 }, { transform: 'scale(1) rotateY(720deg)' }], { duration: 1200, easing: 'ease-out', fill: 'forwards' }), 1200);
+      const b = $('bMapas').getBoundingClientRect(), x = b.left + b.width / 2 - innerWidth / 2, y = b.top + b.height / 2 - innerHeight / 2, lado = x > 0 ? -1 : 1, en = t => [2 * (1 - t) * t * lado * innerWidth * .42 + t * t * x, 2 * (1 - t) * t * -innerHeight * .22 + t * t * y];
+      for (let i = 1; i < 9; i++) setTimeout(() => { const [px, py] = en((i / 9) ** 1.7), q = document.createElement('i'); q.className = 'estela'; q.style.cssText = `left:calc(50% + ${px}px);top:calc(50% + ${py}px)`; document.body.append(q); setTimeout(() => q.remove(), 600); }, i * 85);
+      await fin(svg.animate(Array.from({ length: 19 }, (_, i) => { const t = i / 18, [px, py] = en(t); return { transform: `translate(${px}px,${py}px) scale(${1 - t * .74}) rotate(${t * 540 * -lado}deg)` }; }), { duration: 800, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' }), 800);
+    }
+  } finally { el.remove(); volando = false; }
+  const b = $('bMapas'); b.classList.remove('golpe'); void b.offsetWidth; b.classList.add('golpe'); setTimeout(() => b.classList.remove('golpe'), 700); suena('llega'); navigator.vibrate?.(90);
+  if (S.ok && S.sala && Sala.mio()) botones(S.sala, Sala.mio(), S.sala.fase === 'juego');
 }
 
 /* ---------- Vestíbulo ---------- */
@@ -110,47 +149,73 @@ async function comparte() {
   try { if (navigator.share) return await navigator.share({ title: 'Maleza', text: 'Únete a mi partida de Maleza', url: enlace() }); } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(enlace()); $('comparte').textContent = 'Enlace copiado'; } catch { $('comparte').textContent = 'No he podido copiarlo'; }
 }
-const gente = (r, f) => `<div class="gente">${f.map(j => `<div class="${j.id === S.id ? 'yo' : ''} ${j.on ? '' : 'off'}">${j.h || ''}</div>`).join('')}</div>`;
+// Cada persona, su tarjeta entera de su color
+const gente = (r, f) => `<div class="gente">${f.map(j => `<div class="${j.id === S.id ? 'yo' : ''} ${j.on ? '' : 'off'}" style="${tinte(j)}">${j.h || ''}</div>`).join('')}</div>`;
 const conBoton = j => S.host && j.id !== S.id ? `<button data-echa="${j.id}" aria-label="Sacar a ${esc(j.n)}">Sacar</button>` : '';
-const ataEcha = () => alTocar('echa', (id, b) => { if (b.dataset.si) return Sala.echa(id); b.dataset.si = 1; b.textContent = '¿Seguro?'; });
+const ataEcha = () => alTocar('echa', (id, b) => { if (b.dataset.si || Reglas.jug(S.sala, id)?.bot) return Sala.echa(id); b.dataset.si = 1; b.classList.add('peligro'); b.textContent = '¿Seguro?'; });
+
+// Misma composición que la sala de Pique: arriba la marca; una tarjeta de jugadores que ocupa lo que sobra, con «Invitar» y «Añadir bot»;
+// otra con las opciones, y el botón de jugar siempre a la vista. Solo se desplaza la lista.
+const I_SALIR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5"/><path d="M10 12h10M16 7.5l4.5 4.5-4.5 4.5"/></svg>';
+let editaNom = false, cuantos = 0, marcaZonas = null;
+const vuelveSala = () => { creando = false; vestibulo(); };
 function vestibulo() {
-  const r = S.sala, h = S.host, an = Reglas.jug(r, S.hostId), op = (k, l) => `<div class="op">${l.map(([v, t]) => `<button data-${k}="${v}" class="${r[k] === v ? 'act' : ''}" ${h ? '' : 'disabled'}>${t}</button>`).join('')}</div>`;
-  const falta = !r.mapa ? 'Elige un mapa para empezar.' : cargado !== r.mapa ? 'Preparando el mapa…' : '', sin = r.jug.filter(j => j.on && j.l !== r.mapa).length;
-  hoja('vestibulo', `<div class="rueda"><div class="bloque"><h2>Sala de ${esc(an?.n || '…')}</h2>${invita()}</div>
-    <div class="bloque"><h2>Jugadores <span class="cta">${r.jug.length} de ${MAX_JUG}</span></h2>${gente(r, r.jug.map(j => ({ ...j, h: `${pin(j)}<span class="nom"><b>${esc(j.n)}</b><small>${j.id === S.hostId ? 'Anfitrión · ' : ''}${!j.on ? 'Sin conexión' : !r.mapa ? 'Dentro' : j.l === r.mapa ? 'Listo' : 'Cargando el mapa…'}</small></span>${conBoton(j)}` })))}</div>
-    <div class="bloque"><h2>Partida</h2><h3>Mapa</h3>${h ? `<div class="pie">${G.mapas.map(m => `<button data-map="${m.id}" class="fila ${m.id === r.mapa ? 'act' : ''}"><b>${esc(m.nombre)}</b><small>${m.r} m de radio</small></button>`).join('')}<button id="vCrea" class="${G.mapas.length ? '' : 'ok'}">Crear mapa</button></div>` : `<p>${S.mapa ? esc(S.mapa.nombre) + ` · ${+S.mapa.r} m de radio` : 'El anfitrión aún no lo ha elegido.'}</p>`}
-    <h3>Duración</h3>${op('dura', [[15, '15 min'], [30, '30 min'], [60, '1 hora']])}<h3>Cómo os movéis</h3>${op('mando', [[false, 'Andando (GPS)'], [true, 'Con mando']])}</div></div>
-    <div class="pie fijo">${h ? `<button class="ok" id="vYa" ${falta ? 'disabled' : ''}>${falta || (sin ? `Empezar (${sin} aún cargando)` : 'Empezar')}</button>` : `<p class="centro">Esperando a que ${esc(an?.n || 'el anfitrión')} empiece…</p>`}<button id="vSal">Salir de la sala</button></div>`, () => {
-    $('comparte').onclick = comparte; seguro('vSal', salir); ataEcha(); if (!h) return;
-    alTocar('map', id => Sala.ponMapa(G.mapas.find(m => m.id === +id))); alTocar('dura', v => Sala.pone('dura', +v)); alTocar('mando', v => Sala.pone('mando', v === 'true'));
-    $('vCrea').onclick = () => { creando = true; creaMapa(m => { creando = false; if (m) Sala.ponMapa(m); else vestibulo(); }); }; $('vYa').onclick = Sala.empieza;
+  if (editaNom) return; // no se toca la lista mientras escribes tu nombre
+  const r = S.sala, h = S.host, an = Reglas.jug(r, S.hostId), op = (k, l) => `<div class="fichas">${l.map(([v, t]) => `<button data-${k}="${v}" class="${r[k] === v ? 'act' : ''}" ${h ? '' : 'disabled'}>${t}</button>`).join('')}</div>`;
+  const falta = !r.mapa ? 'Elige un mapa' : cargado !== r.mapa ? 'Preparando el mapa…' : '', sin = r.jug.filter(j => !j.bot && j.on && j.l !== r.mapa).length, nz = S.mapa?.zonas?.length || 0; qr();
+  const marca = j => j.id === S.hostId ? 'Anfitrión' : j.bot ? 'Bot' : !j.on ? 'Sin red' : r.mapa && j.l !== r.mapa ? 'Cargando' : 'Listo';
+  const fila = j => `<li class="${j.id === S.id ? 'yo' : ''} ${j.on ? '' : 'off'}" style="${tinte(j)}">${j.id === S.id ? `<button id="lNom" aria-label="Cambiar tu nombre, ${esc(j.n)}"><span>${esc(j.n)}</span>${LAPIZ}</button>` : `<span>${esc(j.n)}</span>`}<em>${marca(j)}</em>${h && j.id !== S.id ? `<button class="quita" data-echa="${j.id}" aria-label="Sacar a ${esc(j.n)}">✕</button>` : ''}</li>`;
+  hoja('vestibulo', `<div class="lobTop"><button id="vSal" class="ico" aria-label="Salir de la sala">${I_SALIR}</button><h2>Maleza</h2><button id="lAj" class="ico" aria-label="Ajustes">${$('bAjustes').innerHTML}</button></div>
+    <div class="papel"><div class="tarj jugs"><div class="tit"><span>Jugadores</span><span>${r.jug.length} de ${MAX_JUG}</span></div><ul class="rueda">${r.jug.map(fila).join('')}</ul>
+      <div class="acts"><button id="lInv" class="inv">Invitar</button>${h ? `<button id="lBot" ${r.jug.length >= MAX_JUG ? 'disabled' : ''}>Añadir bot</button>` : ''}</div></div>
+    <div class="tarj opts"><div><span>Mapa</span><div class="fichas">${h ? `<button id="lMapa" class="${r.mapa ? 'act' : 'falta'}">${r.mapa ? esc(S.mapa?.nombre) : 'Elegir mapa'}</button>${r.mapa ? `<button id="lZon" ${cargado === r.mapa ? '' : 'disabled'}>${nz ? `${nz} zona${nz > 1 ? 's' : ''}` : 'Zonas'}</button>` : ''}` : `<button disabled class="${r.mapa ? 'act' : ''}">${S.mapa ? esc(S.mapa.nombre) : 'Sin elegir'}</button>`}</div></div>
+      <div><span>Tiempo</span>${op('dura', [[15, '15 min'], [30, '30 min'], [60, '1 hora']])}</div><div><span>Moverse</span>${op('mando', [[false, 'Andando'], [true, 'Con mando']])}</div></div>
+    <button class="jugar" id="vYa" ${!h || falta ? 'disabled' : ''}>${!h ? `Espera a ${esc(an?.n || 'el anfitrión')}` : falta || (sin ? `¡A jugar! (${sin} cargando)` : '¡A jugar!')}</button></div>`, () => {
+    if (r.jug.length > cuantos) $('hojaIn').querySelector('.rueda').scrollTop = 1e4; cuantos = r.jug.length;
+    const sub = f => () => { creando = true; f(); };
+    $('vSal').onclick = sub(() => { abre('<h2>¿Salir de la sala?</h2><p>Los demás pueden seguir sin ti.</p><div class="pie"><button class="ok" id="sNo">Quedarme</button><button id="sSi" class="peligro">Salir</button></div>'); $('sNo').onclick = vuelveSala; $('sSi').onclick = salir; });
+    $('lInv').onclick = sub(hojaInvita); $('lAj').onclick = sub(() => ajustes(vuelveSala)); $('lNom').onclick = editaNombre; ataEcha(); if (!h) return;
+    $('lBot').onclick = () => { suena('entra'); Sala.bot(); }; $('lMapa').onclick = sub(eligeMapa); if ($('lZon')) $('lZon').onclick = () => zonasSala();
+    alTocar('dura', v => Sala.pone('dura', +v)); alTocar('mando', v => Sala.pone('mando', v === 'true')); $('vYa').onclick = Sala.empieza;
   });
+}
+function editaNombre() {
+  const li = $('lNom').parentElement, y = Sala.mio(); editaNom = true;
+  li.innerHTML = `<input id="lEsc" maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Tu nombre" value="${esc(y.n)}">`; const n = $('lEsc'); n.focus(); n.select();
+  const acaba = ok => { if (!editaNom) return; editaNom = false; const v = n.value.trim(); htmlDe = ''; if (ok && v && v !== y.n) Sala.renombra(v); if (hojaDe === 'vestibulo' && S.sala?.fase === 'sala') vestibulo(); };
+  n.onkeydown = e => { if (e.key === 'Enter') acaba(true); if (e.key === 'Escape') acaba(false); }; n.onblur = () => setTimeout(acaba, 150, true); // la espera deja llegar el toque a lo que se haya pulsado
+}
+function hojaInvita() { hoja('invita', `<h2>Invitar</h2>${invita()}<div class="pie"><button class="ok" id="iNo">Volver a la sala</button></div>`, () => { $('comparte').onclick = comparte; $('iNo').onclick = vuelveSala; }); }
+function eligeMapa() {
+  abre(`<h2>¿Dónde jugáis?</h2><p>Después podrás marcar las zonas donde salen cajas.</p><div class="pie">${G.mapas.map(m => `<button data-map="${m.id}" class="fila ${m.id === S.sala.mapa ? 'act' : ''}"><b>${esc(m.nombre)}</b><small>${m.r} m de radio${m.zonas?.length ? ` · ${m.zonas.length} zona${m.zonas.length > 1 ? 's' : ''}` : ''}</small></button>`).join('')}<button id="vCrea" class="ok">Crear mapa</button><button id="mNo">Volver a la sala</button></div>`);
+  $('mNo').onclick = vuelveSala; alTocar('map', id => { if (+id !== S.sala.mapa) Sala.ponMapa(G.mapas.find(m => m.id === +id)); vuelveSala(); });
+  $('vCrea').onclick = () => creaMapa((m, pega) => { if (m) { marcaZonas = { id: m.id, pega }; Sala.ponMapa(m); } vuelveSala(); });
+}
+// Zonas del mapa de la sala. Se guardan también en el mapa del anfitrión para la próxima vez.
+function zonasSala(previo) {
+  if (!S.host || D !== S.mapa) return; creando = true;
+  zonas(() => { const m = G.mapas.find(m => m.id === D.id); if (m) { m.zonas = D.zonas; m.vz = D.vz; m.cajas = Mapas.sitios(m, foto, Mapas.cuantas(m), [m.camp]); guarda(); } Sala.ponZonas(D.zonas || [], D.vz); vuelveSala(); }, previo);
 }
 
 /* ---------- Hojas durante la partida ---------- */
 const PIE = '<div class="pie fijo"><button class="ok" id="cerrar">Volver al mapa</button></div>';
-const filaPuesto = (j, i) => ({ ...j, h: `<span class="pos">${i + 1}</span>${pin(j)}<span class="nom"><b>${esc(j.n)}${j.id === S.id ? ' (tú)' : ''}</b><small>${j.de} derrota${j.de === 1 ? '' : 's'}</small></span><span class="ch" aria-label="${j.ch} chapas">${j.ch}${MEDALLA}</span>` });
+const filaPuesto = (j, i, l) => ({ ...j, h: `<span class="pos">${lugar(l, j)}</span><span class="nom"><b>${esc(j.n)}${j.id === S.id ? ' (tú)' : ''}</b><small>${j.de} derrota${j.de === 1 ? '' : 's'}</small></span><span class="ch" aria-label="${j.ch} chapas">${j.ch}${MEDALLA}</span>` });
 function ranking() {
   const r = S.sala; hoja('ranking', `<div class="rueda"><div class="bloque"><h2>Ranking</h2><p class="mini1">Una chapa por combate ganado.</p>${gente(r, puesto(r.jug).map(filaPuesto))}</div></div>${PIE}`, () => $('cerrar').onclick = cierra);
 }
 function retar() {
   const r = S.sala, y = Sala.mio(), l = r.jug.filter(j => j.id !== S.id).map(j => {
-    const p = S.pos.get(j.id), no = !j.on ? 'Sin conexión' : Reglas.de(r, j.id) ? 'Combatiendo' : y.ban[j.id] > 0 ? `Revancha en ${Math.ceil(y.ban[j.id] / 60)} min` : '';
-    return { ...j, h: `${pin(j)}<span class="nom"><b>${esc(j.n)}</b><small>${no || (p ? `A unos ${Math.max(5, Math.round(dist(p, yo) / 5) * 5)} m` : 'Buscando su posición')}</small></span><button data-reta="${j.id}" ${no ? 'disabled' : ''}>Retar</button>` };
+    const p = S.pos.get(j.id), no = !j.on ? 'Sin conexión' : r.tregua > 0 ? 'Aún no se puede' : Reglas.de(r, j.id) ? 'Combatiendo' : y.ban[j.id] > 0 ? `Revancha en ${Math.ceil(y.ban[j.id] / 60)} min` : '';
+    return { ...j, h: `<span class="nom"><b>${esc(j.n)}</b><small>${no || (p ? `A unos ${Math.max(5, Math.round(dist(p, yo) / 5) * 5)} m` : 'Buscando su posición')}</small></span><button data-reta="${j.id}" ${no ? 'disabled' : ''}>Retar</button>` };
   });
-  hoja('retar', `<div class="rueda"><div class="bloque"><h2>¿A quién retas?</h2><p class="mini1">${I.seis.length ? `Vas con ${I.seis.length} pieza${I.seis.length > 1 ? 's' : ''} en el equipo.` : 'Tu equipo está vacío: mete piezas antes.'}</p>${l.length ? gente(r, l) : '<p>Aún no hay nadie más en la sala.</p>'}</div></div>${PIE}`, () => {
+  hoja('retar', `<div class="rueda"><div class="bloque"><h2>¿A quién retas?</h2><p class="mini1">${r.tregua > 0 ? `Se podrá retar en ${mmss(r.tregua)}. Busca cajas mientras.` : I.seis.length ? `Vas con ${I.seis.length} pieza${I.seis.length > 1 ? 's' : ''} en el equipo.` : 'Tu equipo está vacío: mete piezas antes.'}</p>${l.length ? gente(r, l) : '<p>Aún no hay nadie más en la sala.</p>'}</div></div>${PIE}`, () => {
     $('cerrar').onclick = cierra; alTocar('reta', id => { if (!I.seis.length) return; cierra(); Sala.haz({ k: 'reto', a: id }); });
   });
 }
 function hojaSala() {
-  const r = S.sala; hoja('sala', `<div class="rueda"><div class="bloque"><h2>Sala</h2>${gente(r, r.jug.map(j => ({ ...j, h: `${pin(j)}<span class="nom"><b>${esc(j.n)}</b><small>${j.id === S.hostId ? 'Anfitrión' : j.on ? 'Jugando' : 'Sin conexión'}</small></span>${conBoton(j)}` })))}</div><div class="bloque"><h2>Invitar</h2>${invita()}</div><div class="bloque"><div class="pie">${S.host ? '<button id="sFin">Terminar la partida</button>' : ''}<button id="sSal">Salir de la sala</button></div></div></div>${PIE}`, () => {
-    $('cerrar').onclick = cierra; $('comparte').onclick = comparte; ataEcha(); seguro('sFin', Sala.acaba); seguro('sSal', salir);
+  const r = S.sala; hoja('sala', `<div class="rueda"><div class="bloque"><h2>Ajustes</h2>${mandosSonido()}</div><div class="bloque"><h2>Jugadores</h2>${gente(r, r.jug.map(j => ({ ...j, h: `<span class="nom"><b>${esc(j.n)}</b><small>${j.id === S.hostId ? 'Anfitrión' : j.bot ? 'Bot' : j.on ? 'Jugando' : 'Sin conexión'}</small></span>${conBoton(j)}` })))}</div><div class="bloque"><h2>Invitar</h2>${invita()}</div><div class="bloque"><div class="pie">${S.host ? '<button id="sFin">Terminar la partida</button>' : ''}<button id="sSal">Salir de la sala</button></div></div></div>${PIE}`, () => {
+    $('cerrar').onclick = cierra; ataSonido(); $('comparte').onclick = comparte; ataEcha(); seguro('sFin', Sala.acaba); seguro('sSal', salir);
   });
-}
-function podio() {
-  const r = S.sala, l = puesto(r.jug), g = l.filter(j => j.ch && j.ch === l[0].ch && j.de === l[0].de);
-  hoja('podio', `<div class="rueda"><div class="bloque"><h2>${!g.length ? 'Nadie ha ganado chapas' : g.length > 1 ? `Empate: ${g.map(j => esc(j.n)).join(' y ')}` : g[0].id === S.id ? '¡Has ganado!' : `¡Gana ${esc(g[0].n)}!`}</h2><p class="mini1">${(n => `${n} combate${n === 1 ? '' : 's'} en ${r.dura} minutos.`)(r.jug.reduce((a, j) => a + j.ch, 0))}</p>${gente(r, l.map(filaPuesto))}</div></div>
-    <div class="pie fijo">${S.host ? '<button class="ok" id="oOtra">Otra partida</button>' : '<p class="centro">El anfitrión puede empezar otra.</p>'}<button id="oSal">Salir de la sala</button></div>`, () => { if ($('oOtra')) $('oOtra').onclick = Sala.otra; seguro('oSal', salir); });
 }
 
 /* ---------- Retos y combates ---------- */
@@ -165,7 +230,7 @@ function duelos() {
       retoVisto = rt.i; const soy = rt.a === S.id; $('reto').hidden = false;
       $('reto').innerHTML = soy ? `<b>Has retado a ${esc(otro(rt))}</b><p>Esperando respuesta… <span id="rT"></span></p><button id="rNo" style="width:100%">Cancelar</button>` : `<b>¡${esc(otro(rt))} te reta!</b><p>${I.seis.length ? `Vas con ${I.seis.length} pieza${I.seis.length > 1 ? 's' : ''}.` : 'Tu equipo está vacío.'} <span id="rT"></span></p><div class="dos"><button id="rNo">Ahora no</button><button class="ok" id="rSi" ${I.seis.length ? '' : 'disabled'}>Aceptar</button></div>`;
       const di = si => () => { $('reto').querySelectorAll('button').forEach(b => b.disabled = true); Sala.haz({ k: 'resp', si }); }; $('rNo').onclick = di(false); if ($('rSi')) $('rSi').onclick = di(true);
-      if (!soy) { pip(440, 587, 440, 587, 784); navigator.vibrate?.([200, 100, 200, 100, 400]); }
+      if (!soy) { suena('reta'); navigator.vibrate?.([200, 100, 200, 100, 400]); }
     }
     if ($('rT')) $('rT').textContent = Math.max(0, Math.ceil(rt.t)) + ' s';
   }
@@ -174,7 +239,7 @@ function duelos() {
   const k = d.a === S.id ? 0 : 1, pone = l => l.map((x, i) => ({ p: x.p, fuera: !!x.f, i }));
   if (!dv) {
     dv = { i: d.i, vis: 0, turno: 0, frase: '' }; cierra(); const nom = otro(d);
-    B = { mio: pone(d.p[k]), riv: pone(d.p[1 - k]), nombre: nom, saca: x => { if (!ocupado && !x.fuera) { ocupado = true; Sala.haz({ k: 'saca', x: x.i }); duelos(); } }, deja: e => { const b = e.currentTarget; if (b.dataset.si) return Sala.haz({ k: 'rinde' }); b.dataset.si = 1; b.textContent = '¿Seguro? Perderás el combate'; } };
+    B = { mio: pone(d.p[k]), riv: pone(d.p[1 - k]), nombre: nom, saca: x => { if (!ocupado && !x.fuera) { ocupado = true; Sala.haz({ k: 'saca', x: x.i }); duelos(); } }, deja: e => { const b = e.currentTarget; if (b.dataset.si) return Sala.haz({ k: 'rinde' }); b.dataset.si = 1; b.classList.add('peligro'); b.textContent = '¿Seguro? Perderás el combate'; } };
     campo();
   }
   if (dv.anim || dv.fin) return;
@@ -185,18 +250,18 @@ function duelos() {
   if (d.fase === 'juego') {
     const ya = !!(d.ya || d.e.map(v => v != null))[k] || Sala.ocupada(), s = Math.max(0, Math.ceil(d.t));
     if (dv.turno !== d.ronda || dv.ya !== ya) {
-      if (dv.turno !== d.ronda) { dv.turno = d.ronda; B.mio = pone(d.p[k]); B.riv = pone(d.p[1 - k]); if (!ya) pip(392, 523); }
+      if (dv.turno !== d.ronda) { dv.turno = d.ronda; B.mio = pone(d.p[k]); B.riv = pone(d.p[1 - k]); if (!ya) suena('turno'); }
       dv.ya = ocupado = ya; $('texto').textContent = ya ? `Esperando a ${B.nombre}…` : d.des ? '¡Desempate! Quien gane esta se lleva la chapa.' : `${dv.frase} ¿Qué sacas?`.trim(); pintaEquipos();
     }
     $('cuenta').hidden = ya; $('cuenta').textContent = s; $('cuenta').classList.toggle('prisa', s <= 3);
   } else if (d.fase === 'fin') {
-    dv.fin = true; $('cuenta').hidden = true; const g = d.g === S.id; if (g) { pip(523, 659, 784, 1047); navigator.vibrate?.([60, 40, 60, 40, 200]); } else pip(330, 262);
+    dv.fin = true; $('cuenta').hidden = true; const g = dv.gana = d.g === S.id; if (g) { Sonido.duckMusic(1600, .3); suena('victoria'); navigator.vibrate?.([60, 40, 60, 40, 200]); } else suena('derrota');
     B.mio = pone(d.p[k]); B.riv = pone(d.p[1 - k]); ocupado = true; pintaEquipos();
     $('texto').textContent = g ? `${d.m === 'rinde' ? `${B.nombre} abandona. ` : d.m === 'sale' ? `${B.nombre} se ha ido. ` : ''}¡Has ganado una chapa!` : d.m === 'rinde' ? `Has abandonado. La chapa es para ${B.nombre}.` : `La chapa es para ${B.nombre}. Tus piezas siguen siendo tuyas.`;
     $('acciones').innerHTML = `<div class="ancho premioChapa">${g ? MEDALLA : ''}</div><button id="deja" class="ok ancho">Volver al mapa</button>`; $('deja').onclick = cierraDuelo;
   }
 }
-function cierraDuelo() { dv = null; ocupado = false; $('combate').hidden = true; }
+function cierraDuelo() { const gana = dv?.gana && S.sala?.fase === 'juego'; dv = null; ocupado = false; $('combate').hidden = true; if (gana) vuelaMedalla(); }
 
 /* ---------- Arranque ---------- */
 Sala.inicia({ estado, tic, mundo, fuera, lenta: () => { if ($('eTxt')) $('eTxt').textContent = 'Nadie contesta todavía. Comprueba que el anfitrión tiene la sala abierta y que hay cobertura.'; }, vieja: () => avisa('Hay una versión nueva del juego. Recarga la página.', 0), relevo: () => avisa('Ahora llevas tú la sala.', 4000), red: () => {} });

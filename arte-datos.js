@@ -1,0 +1,2 @@
+// Generado por tools/arte/recorta.js: sitio de cada dibujo en arte/mapa.webp [x, y, ancho, alto]
+const ARTE = {"arbol0":[4,4,220,228],"arbol1":[292,4,227,228],"arbol2":[580,4,226,221],"arbol3":[868,4,228,226],"hierba":[1156,4,163,133],"flor0":[1444,4,136,211],"flor1":[4,292,127,208],"piedra":[292,292,202,139],"tienda":[580,292,254,185],"fuego0":[868,292,203,223],"fuego1":[1156,292,203,222],"caja":[1444,292,222,174],"oro":[4,580,222,174],"indica":[292,580,226,186],"indicaOro":[580,580,226,186],"mata":[868,580,205,216]};
