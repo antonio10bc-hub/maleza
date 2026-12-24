@@ -29,11 +29,25 @@ const edificios = () => generado() ? D.edif : [CASA, ...EDIFICIOS];
 // El mapa 0 no tiene los mismos datos que los generados: aquí se le da la misma forma.
 const terreno = () => generado() ? D : { r: 25, lim: PARCELA, edif: [CASA, EDIFICIOS[0]], caminos: [], agua: [] };
 const reparte = () => { D.cajas = Mapas.sitios(terreno(), foto, Mapas.cuantas(terreno()), [yo, ...(generado() ? [D.camp] : [])]); guarda(); };
-const VUELVE = 5 * 60e3;
+const VUELVE = [30, 60]; // segundos que tarda en salir otra caja
 
 /* ---------- Estado del mapa ---------- */
 let modo = 'casa', vista = 'mapa'; // vista: mapa | editar | calibrar
 let yo = [0, 0], pinta = [0, 0], entero = false;
+// Caja dorada: sale de vez en cuando y se va. Su reloj solo corre con el mapa delante.
+const ORO_CADA = [150, 270];
+let oro = null, oroEn = az(90, 150);
+function relojOro(s) {
+  if (!libre() || lejos || !G.piezas || !D.cajas) return;
+  if (oro) { oro.queda -= s; if (oro.queda <= 0) { oro = null; oroEn = az(...ORO_CADA); avisa('La caja dorada se ha esfumado. Ya saldrá otra.'); } }
+  else if ((oroEn -= s) <= 0) {
+    const p = Mapas.sitios(terreno(), foto, 1, [yo, ...D.cajas.map(k => [k.x, k.y])])[0]; if (!p) { oroEn = 30; return; }
+    oro = { ...p, queda: Math.round(Math.max(90, dist([p.x, p.y], yo) + 60)) }; // tiempo de sobra para llegar andando
+    avisa('¡Caja dorada! Corre, que se va.', 5000); navigator.vibrate?.([80, 60, 80, 60, 200]); pip(659, 784, 988, 1319);
+  }
+  const t = oro && Math.ceil(oro.queda), txt = oro ? `Caja dorada a ${Math.round(dist([oro.x, oro.y], yo))} m · ${t / 60 | 0}:${String(t % 60).padStart(2, '0')}` : '';
+  $('oro').hidden = !oro; if ($('oro').textContent !== txt) $('oro').textContent = txt;
+}
 let lejos = false, puntoCal = null, trazo = null, vigia = null, ultima = null, primera = true, prec = 0, calibrando = false;
 const libre = () => vista === 'mapa' && $('combate').hidden && $('hoja').hidden;
 let tAviso;
@@ -42,7 +56,7 @@ function avisa(t, ms = 3500) { $('aviso').textContent = t; clearTimeout(tAviso);
 function mueve(p) {
   yo = p;
   if (!libre() || lejos || !G.piezas) return;
-  const alcance = modo === 'gps' ? Math.max(4, Math.min(7, prec * .8)) : 1.8, k = cajas().find(k => dist([k.x, k.y], p) < alcance);
+  const alcance = modo === 'gps' ? Math.max(4, Math.min(7, prec * .8)) : 1.8, k = [...(oro ? [oro] : []), ...cajas()].find(k => dist([k.x, k.y], p) < alcance);
   if (k) recoge(k);
 }
 
@@ -123,7 +137,7 @@ const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let antes = 0;
 function cuadro(t) {
   requestAnimationFrame(cuadro);
-  const dt = Math.min(.05, (t - antes) / 1000); antes = t;
+  const dt = Math.min(.05, (t - antes) / 1000); relojOro(Math.min(1, (t - antes) / 1000)); antes = t;
   if (!$('combate').hidden) return;
   if (modo === 'casa' && libre()) {
     const [jx, jy] = mando(), vel = generado() ? 5 : 3.2;
@@ -143,7 +157,7 @@ function cuadro(t) {
   if (generado()) campamento(t); else { for (const e of [...EDIFICIOS, CASA]) Pintor.sombraCasa(c, e); EDIFICIOS.forEach((e, i) => Pintor.casa(c, e, TEJAS[[2, 1, 2][i]])); Pintor.casa(c, CASA, TEJAS[0]); }
   let yoPintado = vista !== 'mapa' && !(modo === 'gps' && D.origen);
   const kc = todo ? Math.max(1.1, 17 / cam.z) : 1.1; // en la vista completa, tamaño de icono
-  for (const k of cajas().sort((a, b) => a.y - b.y)) { if (!yoPintado && k.y > pinta[1]) { jugador(t); yoPintado = true; } Pintor.caja(c, k.x, k.y, kc, quieto ? 0 : t); }
+  for (const k of [...cajas(), ...(oro ? [oro] : [])].sort((a, b) => a.y - b.y)) { if (!yoPintado && k.y > pinta[1]) { jugador(t); yoPintado = true; } Pintor.caja(c, k.x, k.y, k === oro ? kc * 1.35 : kc, quieto ? 0 : t, k === oro); }
   if (!yoPintado) jugador(t);
   if (!generado()) ARBOLES.forEach(([x, y, r], i) => r && Pintor.arbol(c, x, y, r, COPAS[i]));
   if (trazo?.length > 1) { camino(trazo, false); c.strokeStyle = '#d9482b'; c.lineWidth = .35; c.stroke(); }
@@ -172,13 +186,14 @@ function campamento(t) {
 }
 // Flecha hacia la caja más cercana cuando no se ve en pantalla.
 function brujula() {
-  let q = null, d = 1e9; for (const k of cajas()) { const e = dist([k.x, k.y], pinta); if (e < d) d = e, q = [k.x, k.y]; }
+  let q = null, d = 1e9; for (const k of oro ? [oro] : cajas()) { // la dorada manda
+    const e = dist([k.x, k.y], pinta); if (e < d) d = e, q = [k.x, k.y]; }
   if (!q) return;
   const px = (q[0] - cam.x) * cam.z, py = (q[1] - cam.y) * cam.z; if (Math.abs(px) < W / 2 - 30 && Math.abs(py) < H / 2 - 150) return;
-  const a = Math.atan2(py, px), k = Math.min((W / 2 - 42) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - 160) / Math.abs(Math.sin(a) || 1e-6)), x = W / 2 + Math.cos(a) * k, y = H / 2 + Math.sin(a) * k;
-  c.save(); c.translate(x, y); c.fillStyle = '#fff4dc'; c.strokeStyle = TINTA; c.lineWidth = 3;
+  const a = Math.atan2(py, px), k = Math.min((W / 2 - 42) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - (modo === 'casa' && a > 0 ? 275 : 160)) / Math.abs(Math.sin(a) || 1e-6)), x = W / 2 + Math.cos(a) * k, y = H / 2 + Math.sin(a) * k;
+  c.save(); c.translate(x, y); c.fillStyle = oro ? '#ffe89a' : '#fff4dc'; c.strokeStyle = TINTA; c.lineWidth = 3;
   c.beginPath(); c.arc(0, 0, 25, 0, 7); c.fill(); c.stroke();
-  c.save(); c.rotate(a); c.beginPath(); c.moveTo(37, 0); c.lineTo(24, -9); c.lineTo(24, 9); c.closePath(); c.fillStyle = '#d39a5b'; c.fill(); c.stroke(); c.restore();
+  c.save(); c.rotate(a); c.beginPath(); c.moveTo(37, 0); c.lineTo(24, -9); c.lineTo(24, 9); c.closePath(); c.fillStyle = oro ? '#ffc928' : '#d39a5b'; c.fill(); c.stroke(); c.restore();
   c.fillStyle = TINTA; c.font = '800 14px Nunito,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.round(d) + ' m', 0, 1); c.restore();
 }
 function jugador(t) {
@@ -272,33 +287,41 @@ function inicio() {
   $('empieza').onclick = () => { G.piezas = { piedra1: 1, papel1: 1, tijera1: 1 }; G.seis = ['piedra1', 'papel1', 'tijera1']; guarda(); listaMapas(); };
 }
 const orden = (a, b) => nivelDe(b) - nivelDe(a) || a.localeCompare(b);
-function equipo() {
-  const libres = p => G.piezas[p] - G.seis.filter(q => q === p).length, total = Object.values(G.piezas).reduce((a, b) => a + b, 0);
-  abre(`<h2>Tu equipo</h2><p>Toca una pieza para sacarla o meterla. Caben seis.</p><div class="seis">${Array.from({ length: 6 }, (_, i) => G.seis[i] ? `<button data-q="${i}">${ficha(G.seis[i])}</button>` : '<span class="hueco"></span>').join('')}</div>
-    <h2>Tus piezas (${total})</h2><div class="lista piezas">${Object.keys(G.piezas).sort(orden).map(p => `<button data-p="${p}" ${libres(p) && G.seis.length < 6 ? '' : 'disabled'}>${ficha(p)}<small>${TIPOS[tipoDe(p)].n}<br>${libres(p) ? `${libres(p)} libre${libres(p) > 1 ? 's' : ''}` : 'en el equipo'}</small></button>`).join('')}</div>
-    <p class="nota">En cada caja, los tres tipos salen por igual. Nivel: ${PROB.map((x, i) => `${i + 1} (${x} %)`).join(', ')}.${G.victorias ? ` Combates ganados: ${G.victorias}.` : ''}</p>
+// Cada pieza sale en un solo sitio: o en el equipo o en la reserva.
+function equipo(cambio) { // cambio: pieza de la reserva que espera hueco con el equipo lleno
+  const libres = p => G.piezas[p] - G.seis.filter(q => q === p).length, res = Object.keys(G.piezas).filter(p => libres(p) > 0).sort(orden), n = G.seis.length, total = res.reduce((a, p) => a + libres(p), 0);
+  abre(`<h2>Tu equipo <span class="cta">${n} de 6</span></h2><p>${cambio ? `<b>¿Por cuál cambias ${nombre(cambio)}?</b> Tócala aquí abajo.` : n ? 'Con estas compites. Toca una para quitarla.' : 'Está vacío. Mete piezas de la reserva.'}</p>
+    <div class="seis ${cambio ? 'elige' : ''}">${Array.from({ length: 6 }, (_, i) => G.seis[i] ? `<button data-q="${i}">${ficha(G.seis[i])}</button>` : '<span class="hueco"></span>').join('')}</div>
+    <h2>En la reserva <span class="cta">${total}</span></h2><p>${!total ? 'Todas tus piezas están en el equipo.' : n < 6 ? 'No las estás usando. Toca una para meterla en el equipo.' : 'No las estás usando. El equipo está lleno: toca una para cambiarla por otra.'}</p>
+    <div class="lista piezas">${res.map(p => `<button data-p="${p}" class="${p === cambio ? 'act' : ''}">${ficha(p, libres(p) > 1 ? `<i class="por">×${libres(p)}</i>` : '')}</button>`).join('')}</div>
+    <h2>Qué sale en las cajas</h2><p>Piedra, papel y tijera, por igual. El nivel depende de la caja:</p>
+    <table class="prob"><thead><tr><th>Nivel</th>${PROB.map((_, i) => `<th><b class="nv n${i + 1}">${i + 1}</b></th>`).join('')}</tr></thead><tbody>${[['Normal', PROB], ['Dorada', PROB_ORO]].map(([t, l]) => `<tr class="${l === PROB_ORO ? 'dor' : ''}"><th>${t}</th>${l.map(x => `<td>${x ? x + ' %' : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <div class="pie">${modo === 'gps' ? '<button id="reCal">Volver a calibrar el GPS</button>' : ''}<button class="ok" id="cerrar">Volver al mapa</button></div>`);
-  const otra = () => { guarda(); const y = $('hoja').scrollTop; equipo(); $('hoja').scrollTop = y; };
-  $('hojaIn').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { G.seis.splice(+b.dataset.q, 1); otra(); });
-  $('hojaIn').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { G.seis.push(b.dataset.p); otra(); });
+  const otra = c => { guarda(); const y = $('hoja').scrollTop; equipo(c); $('hoja').scrollTop = c ? 0 : y; };
+  $('hojaIn').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cambio ? G.seis.splice(+b.dataset.q, 1, cambio) : G.seis.splice(+b.dataset.q, 1); otra(); });
+  $('hojaIn').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = b.dataset.p; if (G.seis.length < 6) { G.seis.push(p); otra(); } else otra(p === cambio ? undefined : p); });
   $('cerrar').onclick = cierra; if ($('reCal')) $('reCal').onclick = () => { cierra(); calibra(); };
 }
-$('bEquipo').onclick = equipo;
+$('bEquipo').onclick = () => equipo();
 
 /* ---------- Abrir una caja ---------- */
 function recoge(k) {
   // Se guarda antes de la animación: si cierras a medias, la pieza ya es tuya.
-  const p = sorteo(), nueva = !G.piezas[p], entra = G.seis.length < 6;
+  const dor = k === oro, p = sorteo(dor ? PROB_ORO : PROB), nueva = !G.piezas[p], entra = G.seis.length < 6;
   G.piezas[p] = (G.piezas[p] || 0) + 1; if (entra) G.seis.push(p);
-  const otra = Mapas.sitios(terreno(), foto, 1, [yo, ...D.cajas.filter(q => q !== k).map(q => [q.x, q.y])])[0] || { x: k.x, y: k.y };
-  D.cajas = D.cajas.filter(q => q !== k); D.cajas.push({ ...otra, t: Date.now() + VUELVE }); guarda();
+  if (dor) { oro = null; oroEn = az(...ORO_CADA); $('oro').hidden = true; }
+  else {
+    const otra = Mapas.sitios(terreno(), foto, 1, [yo, ...D.cajas.filter(q => q !== k).map(q => [q.x, q.y])])[0] || { x: k.x, y: k.y };
+    D.cajas = D.cajas.filter(q => q !== k); D.cajas.push({ ...otra, t: Date.now() + az(...VUELVE) * 1000 });
+  }
+  guarda();
   palo = [0, 0]; bolita.style.transform = ''; navigator.vibrate?.([60, 40, 60]); pip(330, 440);
-  abre(`<div class="abrir"><h2>¡Una caja!</h2><button id="cajon" aria-label="Abrir la caja">${CAJA_SVG}</button><p>Tócala para abrirla</p></div>`);
+  abre(`<div class="abrir"><h2>${dor ? '¡La caja dorada!' : '¡Una caja!'}</h2><button id="cajon" aria-label="Abrir la caja">${dor ? CAJA_ORO : CAJA_SVG}</button><p>Tócala para abrirla</p></div>`);
   $('cajon').onclick = async () => {
     $('cajon').onclick = null; $('cajon').classList.add('tiembla'); pip(180, 180, 220, 220); navigator.vibrate?.([30, 50, 30, 50, 30]); await espera(quieto ? 100 : 800);
     const nv = nivelDe(p); pip(...[523, 659, 784, 988, 1319].slice(0, nv + 1)); navigator.vibrate?.(60 * nv);
-    abre(`<div class="abrir premio n${nv}"><h2>${nombre(p)}</h2><div class="sale">${ficha(p)}</div><p>${nueva ? '¡Nueva! ' : `Ya tienes ${G.piezas[p]}. `}${entra ? 'Se une a tu equipo.' : 'Guardada con tus piezas.'}</p><div class="pie"><button class="ok" id="sigue">Seguir</button></div></div>`);
-    $('sigue').onclick = () => { cierra(); const n = cajas().length; avisa(n ? `Queda${n > 1 ? 'n' : ''} ${n} caja${n > 1 ? 's' : ''} en el mapa.` : 'No quedan cajas. En unos minutos aparecerán más.'); };
+    abre(`<div class="abrir premio n${nv}"><h2>${nombre(p)}</h2><div class="sale">${ficha(p)}</div><p>${nueva ? '¡Nueva! ' : `Ya tienes ${G.piezas[p]}. `}${entra ? 'Se une a tu equipo.' : 'Va a la reserva.'}</p><div class="pie"><button class="ok" id="sigue">Seguir</button></div></div>`);
+    $('sigue').onclick = () => { cierra(); const n = cajas().length; avisa(n ? `Queda${n > 1 ? 'n' : ''} ${n} caja${n > 1 ? 's' : ''} en el mapa.` : 'No quedan cajas. En menos de un minuto saldrán más.'); };
   };
 }
 
@@ -307,23 +330,29 @@ const esc = t => String(t).replace(/[&<>"']/g, x => `&#${x.charCodeAt()};`);
 async function usaMapa(id) {
   D = G.mapas.find(m => m.id === id) || G; G.actual = generado() ? D.id : 0; guarda();
   foto = cuadroP = null; limite = generado() ? D.lim || circulo(D.r) : PARCELA; encuadra();
-  yo = generado() ? Mapas.hueco(D, [D.camp[0] + 1, D.camp[1] + 3]) : P([[715, 425]])[0]; pinta = [...yo]; cam.x = yo[0]; cam.y = yo[1]; entero = false; primera = true; lejos = false;
+  yo = generado() ? Mapas.hueco(D, [D.camp[0] + 1, D.camp[1] + 3]) : P([[715, 425]])[0]; pinta = [...yo]; cam.x = yo[0]; cam.y = yo[1]; entero = false; primera = true; lejos = false; oro = null; oroEn = az(90, 150); $('oro').hidden = true;
   $('credito').hidden = !generado();
   if (generado() && D.foto) { const m = D; try { const b = await Mapas.fotos('get', m.id), i = b && await createImageBitmap(b); if (D === m) foto = i || null; } catch {} if (D !== m) return; if (!foto) avisa('No encuentro la foto de este mapa. Créalo otra vez para recuperarla.', 6000); }
   if (generado()) { const m = D, t = $('aviso').textContent; if (!t) avisa('Dibujando el mapa…', 0); await espera(50); if (D !== m) return; if (!t) avisa('', 0); }
   if (generado()) cuadroP = Pintor.prepara(D, foto, Math.min(40, zJuego() * Math.min(devicePixelRatio || 1, 2)));
-  if (!D.cajas) reparte();
-  if (modo === 'gps' && !D.origen) calibra();
+  if (!D.cajas || D.ritmo !== 2) { D.ritmo = 2; reparte(); } // los mapas de antes tenían menos cajas y más lentas
+  if (modo === 'gps' && !D.origen && !(D === G && G.oculto)) calibra();
 }
-function listaMapas() {
-  const fila = (id, n, d) => `<button data-m="${id}" class="fila ${id === G.actual ? 'act' : ''}"><b>${n}</b><small>${d}</small></button>`;
-  abre(`<h2>¿Dónde jugamos?</h2><p>Crea un mapa del sitio en el que estás, pintado sobre su foto aérea y con cajas repartidas.</p><div class="pie"><button class="ok" id="crear">Crear mapa</button>${G.mapas.map(m => fila(m.id, esc(m.nombre), `${m.r} m de radio`)).join('')}${fila(0, 'Mi parcela', 'El primer mapa, dibujado a mano')}<button id="edita">Editar las cajas de este mapa</button>${generado() ? '<button id="borraMapa">Borrar el mapa actual</button>' : ''}</div>`);
-  $('crear').onclick = creaMapa; $('edita').onclick = () => { cierra(); editar(); };
-  $('hojaIn').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { cierra(); usaMapa(+b.dataset.m); });
-  if ($('borraMapa')) $('borraMapa').onclick = e => {
-    if (!e.target.dataset.seguro) { e.target.dataset.seguro = 1; e.target.textContent = `¿Seguro? Toca otra vez para borrar «${D.nombre}»`; return; }
-    Mapas.fotos('delete', D.id).catch(() => {}); G.mapas = G.mapas.filter(m => m !== D); usaMapa(0); listaMapas();
-  };
+const LAPIZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/></svg>', CUBO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+function listaMapas(que, cual) { // que: «nombre» o «borrar» sobre el mapa «cual»
+  const todos = [...G.mapas.map(m => [m.id, m.nombre, `${m.r} m de radio`]), ...(G.oculto ? [] : [[0, G.nombre || 'Mi parcela', 'Dibujado a mano']])], hay = todos.some(([id]) => id === G.actual);
+  const fila = ([id, n, d]) => id !== cual ? `<div class="mapa"><button data-m="${id}" class="fila ${id === G.actual ? 'act' : ''}"><b>${esc(n)}</b><small>${d}${id === G.actual ? ' · en uso' : ''}</small></button><button data-n="${id}" aria-label="Cambiar el nombre de ${esc(n)}">${LAPIZ}</button><button data-b="${id}" aria-label="Borrar ${esc(n)}">${CUBO}</button></div>`
+    : que === 'nombre' ? `<form class="mapa" id="fNom"><input id="nNom" maxlength="30" autocomplete="off" aria-label="Nombre del mapa" value="${esc(n)}"><button class="ok">Guardar</button></form>`
+    : `<div class="mapa borra"><b>¿Borrar «${esc(n)}»?</b><button id="siB">Borrar</button><button id="noB">No</button></div>`;
+  abre(`<h2>¿Dónde jugamos?</h2><p>Crea un mapa del sitio en el que estás, pintado sobre su foto aérea y con cajas repartidas.</p><div class="pie"><button class="ok" id="crear">Crear mapa</button>${todos.map(fila).join('')}${hay ? '<button id="edita">Editar las cajas de este mapa</button><button id="vuelve">Volver al mapa</button>' : ''}</div>`);
+  const cada = (a, f) => $('hojaIn').querySelectorAll(`[data-${a}]`).forEach(b => b.onclick = () => f(+b.dataset[a]));
+  $('crear').onclick = creaMapa; if (hay) { $('edita').onclick = () => { cierra(); editar(); }; $('vuelve').onclick = cierra; }
+  cada('m', id => { cierra(); if (id !== G.actual) usaMapa(id); }); cada('n', id => listaMapas('nombre', id)); cada('b', id => listaMapas('borrar', id));
+  if ($('fNom')) { $('nNom').focus(); $('nNom').select(); $('fNom').onsubmit = e => { e.preventDefault(); const n = $('nNom').value.trim(), m = G.mapas.find(m => m.id === cual) || G; if (n) m.nombre = n; guarda(); listaMapas(); }; }
+  if ($('siB')) { $('noB').onclick = () => listaMapas(); $('siB').onclick = () => {
+    if (cual) { Mapas.fotos('delete', cual).catch(() => {}); G.mapas = G.mapas.filter(m => m.id !== cual); } else G.oculto = true;
+    guarda(); if (cual === G.actual) usaMapa(G.mapas[0]?.id || 0); listaMapas();
+  }; }
 }
 function creaMapa() {
   let centro = null, r = 100, ver = 0;
@@ -351,7 +380,7 @@ function creaMapa() {
   $('cmCoord').oninput = e => { const m = e.target.value.match(/^\s*\(?(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\)?\s*$/); if (m && Math.abs(m[1]) < 85 && Math.abs(m[2]) <= 180) { clearTimeout(e.target.t); e.target.t = setTimeout(() => $('cmFoto') && situa([+m[1], +m[2]]), 600); } };
   $('cmFoto').onclick = e => { const b = $('cmFoto').getBoundingClientRect(), x = ((e.clientX - b.left) / b.width * 2 - 1) * VISTA, y = ((e.clientY - b.top) / b.height * 2 - 1) * VISTA; situa([centro[0] - y / M, centro[1] + x / (M * Math.cos(centro[0] * Math.PI / 180))]); };
   $('cmRadio').oninput = e => { r = +e.target.value; aro(); };
-  $('cmNo').onclick = listaMapas;
+  $('cmNo').onclick = () => listaMapas();
   $('cmSi').onclick = async () => {
     const nombre = $('cmNombre').value.trim() || 'Mapa', p = centro; abre('<h2>Creando tu mapa</h2><p id="cmTxt" role="status"></p><div class="vida"><i id="cmBar" style="width:8%"></i></div>');
     try {
@@ -361,7 +390,7 @@ function creaMapa() {
     } catch { abre('<h2>No ha podido ser</h2><p>No he podido descargar la zona. Comprueba la conexión y prueba otra vez.</p><div class="pie"><button class="ok" id="cmOtra">Reintentar</button></div>'); $('cmOtra').onclick = () => { creaMapa(); }; }
   };
 }
-$('bMapas').onclick = listaMapas;
+$('bMapas').onclick = () => listaMapas();
 /* ---------- Combate ---------- */
 // Cada turno, una pieza por bando. La que pierde queda fuera; gana quien conserve alguna.
 let B = null, ocupado = false, audio;

@@ -139,7 +139,7 @@ const Mapas = {
   },
 
   /* ---------- Cajas ---------- */
-  cuantas: m => Math.max(3, Math.min(20, Math.round(area(m.lim || circulo(m.r * .96)) / 3500))),
+  cuantas: m => Math.max(4, Math.min(24, Math.round(area(m.lim || circulo(m.r * .96)) / 2500))),
   // Reparte n cajas lejos entre sí y de «evita», fuera de edificios, vías, agua, tejados y sombras.
   sitios(m, foto, n, evita = []) {
     const lim = m.lim || circulo(m.r * .96), sep = Math.min(28, Math.sqrt(area(lim) / this.cuantas(m)) * .55);
@@ -177,7 +177,7 @@ const Mapas = {
     const m = { id: Date.now(), nombre, origen, r, ...(vec.value || { edif: [], caminos: [], agua: [] }) };
     const cv = foto.value ? await this.pinta(foto.value, f => avisa(`Pintando el terreno… ${Math.round(f * 100)} %`)) : null;
     m.foto = !!cv; m.sinVec = !vec.value; m.sinRed = foto.status === 'rejected';
-    m.camp = this.hueco(m); m.cajas = this.sitios(m, cv, this.cuantas(m), [m.camp]);
+    m.camp = this.hueco(m); m.cajas = this.sitios(m, cv, this.cuantas(m), [m.camp]); m.ritmo = 2;
     if (cv) await this.fotos('put', m.id, await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .88)));
     return m;
   },

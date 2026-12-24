@@ -217,12 +217,12 @@ const Pintor = {
     for (let i = 0; i < 46; i++) { const y = hz + 1 + (H - hz) * i / 46, x = Math.random() * 22; if (Math.hypot(x - 15.2, (y - H * .5) * 3.5) > 6.6 && Math.hypot(x - 6.6, (y - H * .93) * 3.5) > 7.4) this.brizna(g, x, y, Math.random(), 0); }
   },
   // Caja de cartón, de algo más de un metro para que se vea de lejos.
-  caja(g, x, y, k, t) {
+  caja(g, x, y, k, t, oro) {
     const b = Math.abs(Math.sin(t / 420 + x)) * .12, q = (col, ...p) => { g.beginPath(); p.forEach(([a, c], i) => i ? g.lineTo(a, c) : g.moveTo(a, c)); g.closePath(); g.fillStyle = col; g.fill(); }, o = t / 1400 % 1;
-    g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round'; g.strokeStyle = '#fff4dc'; g.lineWidth = .14; g.globalAlpha = 1 - o; g.beginPath(); g.ellipse(.15, 0, .9 + o * 1.3, .4 + o * .6, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
+    g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round'; g.strokeStyle = (oro ? '#ffd84a' : '#fff4dc'); g.lineWidth = .14; g.globalAlpha = 1 - o; g.beginPath(); g.ellipse(.15, 0, .9 + o * 1.3, .4 + o * .6, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
     g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(.25, .02, 1.05, .32, 0, 0, 7); g.fill(); g.translate(0, -b); g.strokeStyle = TINTA; g.lineWidth = .1;
-    q('#d39a5b', [-.75, -.95], [.4, -.95], [.4, 0], [-.75, 0]); g.stroke(); q('#a8703a', [.4, -.95], [.9, -1.28], [.9, -.35], [.4, 0]); g.stroke(); q('#e9bb80', [-.75, -.95], [-.25, -1.28], [.9, -1.28], [.4, -.95]); g.stroke();
-    q('#f6e3b8', [-.28, -.95], [.22, -1.28], [.44, -1.28], [-.06, -.95]); q('#f6e3b8', [-.28, -.95], [-.06, -.95], [-.06, -.6], [-.28, -.6]); g.strokeStyle = '#8a5628'; g.beginPath(); g.moveTo(-.6, -.2); g.lineTo(-.3, -.2); g.stroke(); g.restore();
+    q((oro ? '#ffc928' : '#d39a5b'), [-.75, -.95], [.4, -.95], [.4, 0], [-.75, 0]); g.stroke(); q((oro ? '#d18e12' : '#a8703a'), [.4, -.95], [.9, -1.28], [.9, -.35], [.4, 0]); g.stroke(); q((oro ? '#ffe58a' : '#e9bb80'), [-.75, -.95], [-.25, -1.28], [.9, -1.28], [.4, -.95]); g.stroke();
+    q((oro ? '#e0533a' : '#f6e3b8'), [-.28, -.95], [.22, -1.28], [.44, -1.28], [-.06, -.95]); q((oro ? '#e0533a' : '#f6e3b8'), [-.28, -.95], [-.06, -.95], [-.06, -.6], [-.28, -.6]); g.strokeStyle = (oro ? '#9a6208' : '#8a5628'); g.beginPath(); g.moveTo(-.6, -.2); g.lineTo(-.3, -.2); g.stroke(); g.restore();
   },
   brizna(g, x, y, z, w) {
     const h = .85 + z * .35;

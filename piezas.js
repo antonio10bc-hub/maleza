@@ -1,6 +1,7 @@
 'use strict';
 // Piedra, papel o tijera. Una pieza se guarda como texto: tipo + nivel ("piedra2").
 const NIVELES = 5, PROB = [50, 27, 14, 7, 2]; // % de cada nivel al abrir una caja
+const PROB_ORO = [0, 0, 60, 30, 10];
 const TIPOS = {
   piedra: { n: 'Piedra', gana: 'tijera', verbo: 'machaca a' },
   papel: { n: 'Papel', gana: 'piedra', verbo: 'envuelve a' },
@@ -12,8 +13,8 @@ const tipoDe = p => p.slice(0, -1), nivelDe = p => +p.slice(-1);
 const nombre = p => `${TIPOS[tipoDe(p)].n} nivel ${nivelDe(p)}`;
 // 1 gana a, -1 gana b, 0 caen las dos
 const duelo = (a, b) => tipoDe(a) === tipoDe(b) ? Math.sign(nivelDe(a) - nivelDe(b)) : TIPOS[tipoDe(a)].gana === tipoDe(b) ? 1 : -1;
-function sorteo() {
-  let r = Math.random() * 100, nv = 1; for (const p of PROB) { if (r < p) break; r -= p; nv++; }
+function sorteo(prob) {
+  let r = Math.random() * 100, nv = 1; for (const p of prob) { if (r < p) break; r -= p; nv++; }
   return Object.keys(TIPOS)[Math.random() * 3 | 0] + Math.min(nv, NIVELES);
 }
 function dibujo(p) {
@@ -27,3 +28,4 @@ function dibujo(p) {
 }
 const ficha = (p, extra = '') => `<span class="pz">${dibujo(p)}<b class="nv n${nivelDe(p)}">${nivelDe(p)}</b>${extra}</span>`;
 const CAJA_SVG = `<svg viewBox="0 0 160 150" fill="none" stroke="#2b1b17" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="Caja de cartón"><ellipse cx="86" cy="134" rx="68" ry="11" fill="#2b1b17" opacity=".25" stroke="none"/><path d="M22 58h84v74H22z" fill="#d39a5b"/><path d="M106 58l32-20v72l-32 22z" fill="#a8703a"/><g class="tapa"><path d="M22 58l32-20h84l-32 20z" fill="#e9bb80"/><path d="M57 58l32-20h15L72 58z" fill="#f6e3b8"/></g><path d="M57 58h15v24l-4-4-4 5-3-5-4 4z" fill="#f6e3b8"/><path d="M28 66v58" stroke="#f0c993" stroke-width="4"/><path d="M34 112h20M34 120h13" stroke="#8a5628" stroke-width="3.5"/><path d="M86 118v-18m-6 6l6-7 6 7" stroke="#8a5628" stroke-width="3.5"/></svg>`;
+const CAJA_ORO = [['#d39a5b', '#ffc928'], ['#a8703a', '#d18e12'], ['#e9bb80', '#ffe58a'], ['#f6e3b8', '#e0533a'], ['#f0c993', '#fff0b0'], ['#8a5628', '#9a6208'], ['Caja de cartón', 'Caja dorada']].reduce((s, [a, b]) => s.replaceAll(a, b), CAJA_SVG);

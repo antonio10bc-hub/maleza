@@ -16,6 +16,7 @@ header b{color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
 #senal{background:var(--ink);color:#fff;border-radius:99px;padding:5px 13px;font-size:14px}
 #aviso{position:fixed;top:calc(56px + env(safe-area-inset-top));left:14px;right:14px;margin:auto;width:fit-content;max-width:420px;text-align:center;background:var(--papel);border:3px solid var(--ink);border-radius:14px;padding:8px 14px;pointer-events:none}
 #aviso:empty{display:none}
+#oro{position:fixed;top:calc(56px + env(safe-area-inset-top));left:14px;right:14px;margin:auto;width:fit-content;background:#ffd84a;border:3px solid var(--ink);border-radius:99px;padding:4px 16px;font-weight:800;font-variant-numeric:tabular-nums;pointer-events:none}#oro[hidden]{display:none}#oro:not([hidden])~#aviso{top:calc(104px + env(safe-area-inset-top))}
 nav{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:8px;max-width:520px;margin:auto}
 nav button{flex:1;font-size:15px;line-height:1.15}
 #joy{position:fixed;left:50%;margin-left:-60px;bottom:calc(90px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#2b1b1755;border:3px solid var(--ink);touch-action:none}
@@ -68,7 +69,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--ok)}
 .seis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:18px}
 .seis .nv{font-size:11px;line-height:1.35;border-width:1.5px;right:-10%;bottom:-14%}
 .seis button,.hueco{min-height:0;aspect-ratio:1/1.12;padding:5px;border-radius:12px;display:grid;align-items:center}.hueco{border:3px dashed #2b1b1766}
-.piezas{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}.piezas button{padding:8px}.piezas small{display:block;margin-top:6px;font-size:13px;line-height:1.2}
+.piezas{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.piezas button{padding:6px 9px 9px;min-height:0}
 .tres{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}.tres .pz{width:82px;margin:0 auto 6px}
 #combate .seis{grid-column:1/-1;margin:0}#combate #deja:only-of-type,#acciones>#deja{min-height:44px}.seis+#deja{grid-column:1/-1}
 .cae{opacity:.28!important;filter:grayscale(1)}
@@ -81,4 +82,10 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--ok)}
 #cajon.tiembla{animation:tiembla .13s linear infinite}@keyframes tiembla{0%{transform:rotate(-5deg)}50%{transform:rotate(5deg) scale(1.05)}}
 .sale{width:min(60%,200px);margin:14px auto 22px;animation:sale .6s cubic-bezier(.2,1.6,.4,1)}@keyframes sale{from{transform:scale(0) rotate(-40deg)}}.sale .nv{font-size:26px;border-width:3px}
 .premio{border-radius:14px;padding:10px 0 0}.premio.n2{background:radial-gradient(circle at 50% 42%,#b4d77a,#0000 62%)}.premio.n3{background:radial-gradient(circle at 50% 42%,#93d6e8,#0000 62%)}.premio.n4{background:radial-gradient(circle at 50% 42%,#c9aef0,#0000 62%)}.premio.n5{background:radial-gradient(circle at 50% 42%,#ffd84a,#0000 66%)}
+.por{position:absolute;left:-8%;top:-6%;padding:0 .4em;border-radius:99px;background:var(--ink);color:#fff;font:800 13px/1.6 Nunito,sans-serif}
+.cta{font:800 15px Nunito,sans-serif;margin-left:6px;padding:2px 10px;border-radius:99px;background:var(--ink);color:#fff;vertical-align:middle}
+.elige button{background:#ffe89a;animation:late .9s ease-in-out infinite alternate}@keyframes late{to{transform:translateY(-3px)}}
+.prob{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;font-weight:800;text-align:center;margin-bottom:18px}.prob th:first-child{width:24%;text-align:left}.prob td,.prob th{padding:7px 2px}.prob tbody tr{border-top:2px solid #2b1b1733}.prob .nv{position:static;display:inline-block}.prob .dor{background:#ffe89a}.prob tbody th{padding-left:6px}.prob thead th:first-child{padding-left:6px}
+.mapa{display:flex;gap:8px;align-items:stretch}.mapa>.fila{flex:1;min-width:0}.mapa>.fila b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mapa>button:not(.fila){flex:none;padding:8px 12px}.mapa svg{display:block;width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.mapa input{flex:1;min-width:0}.mapa.borra{align-items:center}.mapa.borra b{flex:1;min-width:0;overflow-wrap:anywhere}#siB{background:var(--rojo);color:#fff}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
