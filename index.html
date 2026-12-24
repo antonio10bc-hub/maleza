@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5b3a24">
+<title>Maleza</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="mapa" aria-label="Mapa del terreno"></canvas>
+<header><b>Maleza</b><span id="senal" role="status">Sin GPS</span></header>
+<p id="aviso" role="status"></p>
+<div id="joy" hidden><i></i></div>
+<nav id="barra">
+  <button id="bCuaderno">Cuaderno</button>
+  <button id="bZonas">Editar hierba</button>
+  <button id="bModo">Usar GPS</button>
+</nav>
+<nav id="barraEdit" hidden>
+  <button id="eBorrar">Borrar todas</button>
+  <button id="eReset">Las de fábrica</button>
+  <button id="eListo" class="ok">Listo</button>
+</nav>
+<nav id="barraCal" hidden>
+  <button id="cNo">Cancelar</button>
+  <button id="cSi" class="ok" disabled>Estoy aquí</button>
+</nav>
+<section id="combate" hidden aria-label="Combate">
+  <div class="escena">
+    <div class="ficha f1" id="fRival"></div><div class="bicho b1" id="bRival"></div>
+    <div class="bicho b2" id="bMio"></div><div class="ficha f2" id="fMio"></div>
+  </div>
+  <div class="panel">
+    <p id="texto" aria-live="polite"></p>
+    <div id="acciones"></div>
+  </div>
+</section>
+<section id="hoja" hidden><div id="hojaIn"></div></section>
+<script src="bichos.js"></script>
+<script src="juego.js"></script>
+</body>
+</html>
