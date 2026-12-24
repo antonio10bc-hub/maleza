@@ -24,12 +24,15 @@ const seguro = (id, f) => { const b = $(id); if (b) b.onclick = () => { if (b.da
 
 /* ---------- Entrar ---------- */
 function portada() {
-  abre(`<h2 class="logo">Maleza</h2><p class="centro">Busca cajas andando, junta piedras, papeles y tijeras, y rétate con los demás.</p><div class="pie"><button class="ok" id="pCrea">Crear sala</button><button id="pUne">Unirse a una sala</button><button id="pSolo">Jugar solo</button></div>`);
+  abre(`<button id="pAj" class="ico aj" aria-label="Ajustes">${$('bAjustes').innerHTML}</button><div class="marca"><h2 class="logo">Maleza</h2><p>Busca cajas andando y rétate con los demás.</p></div>
+    <div class="papel"><form class="tarj" id="fCrea"><label>Escribe tu nombre<input id="uNom" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Explorador" value="${esc(S.nombre)}"></label><button class="ok">Crear sala</button></form>
+    <form class="tarj" id="fUne"><label for="uEnl">¿Te han pasado un enlace?</label><div class="con"><input id="uEnl" autocomplete="off" inputmode="url" placeholder="Pégalo aquí"><button class="inv">Entrar</button></div></form>
+    <p class="nota" id="uMal" role="alert"></p><button class="suelto" id="pSolo">Prefiero jugar solo</button></div>`); $('hoja').className = 'port';
+  const con = f => e => { e.preventDefault(); const n = $('uNom').value.trim(), mal = n ? f(n) : 'Escribe tu nombre.'; if (mal) { $('uMal').textContent = mal; $(n ? 'uEnl' : 'uNom').focus(); } };
+  $('pAj').onclick = () => ajustes(portada);
   $('pSolo').onclick = () => { cierra(); if (!G.piezas) inicio(); else if (!G.mapas.length) listaMapas(); };
-  $('pCrea').onclick = () => pideNombre('Crear sala', '', 'Crear', n => { Sala.crea(n); alEntrar(); const m = G.mapas.find(m => m.id === G.actual) || G.mapas[0]; if (m) Sala.ponMapa(m); });
-  $('pUne').onclick = () => pideNombre('Unirse a una sala', '<p>Escanea con la cámara el código del anfitrión, o pega aquí el enlace que te ha pasado.</p><label>Enlace<input id="uEnl" autocomplete="off" inputmode="url"></label>', 'Entrar', n => {
-    const k = $('uEnl').value.trim().split('#s=').pop(); if (!esClave(k)) return 'Ese enlace no es de una sala.'; Sala.entra(n, k); alEntrar();
-  });
+  $('fCrea').onsubmit = con(n => { Sala.crea(n); alEntrar(); const m = G.mapas.find(m => m.id === G.actual) || G.mapas[0]; if (m) Sala.ponMapa(m); });
+  $('fUne').onsubmit = con(n => { const k = $('uEnl').value.trim().split('#s=').pop(); if (!esClave(k)) return 'Ese enlace no es de una sala.'; Sala.entra(n, k); alEntrar(); });
 }
 function pideNombre(tit, extra, boton, f) {
   abre(`<h2>${tit}</h2><form id="fN">${extra}<label>Tu nombre<input id="uNom" maxlength="14" autocomplete="nickname" value="${esc(S.nombre)}"></label><p class="nota" id="uMal" role="alert"></p><div class="pie"><button class="ok">${boton}</button><button type="button" id="uNo">Volver</button></div></form>`);

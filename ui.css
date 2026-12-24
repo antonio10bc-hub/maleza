@@ -1,0 +1,76 @@
+/* Cartulina sobre cuaderno: la interfaz de Pique y Cubilete, encima de style.css. Solo cambia la interfaz; el mapa y los dibujos siguen con los suyos. */
+@font-face{font-family:"Gochi Hand";src:url(fonts/gochi-hand-latin-400-normal.woff2)}
+:root{--ink:#3d2b1f;--soft:#4a2d18;--muted:#7d5f45;--papel:#fffdf7;--warm:#fbf3e2;--note:#fbf6ea;--e1:#ece0c8;--e2:#dcc6a0;--gold:#ffcf6e;--olive:#9fd38f;--rojo:#c2512f;--ok:#6fae5c;--sh:rgba(90,60,30,.35);--sm:rgba(40,25,15,.45);
+  --carta:3px 4px 0 var(--e1),6px 8px 0 var(--e2),9px 13px 16px rgba(110,80,40,.22);--rayas:repeating-linear-gradient(0deg,transparent 0 27px,rgba(120,160,200,.22) 27px 28px),var(--note)}
+/* Botones */
+button{border:0;border-radius:4px;background:#fff;box-shadow:2px 3px 0 var(--sh);font-family:Fredoka,Nunito,sans-serif;font-weight:700}
+button:active{transform:translateY(2px);box-shadow:1px 1px 0 var(--sh)}button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid var(--rojo);outline-offset:2px}
+.ok{background:var(--gold);color:var(--ink)}.peligro{background:var(--rojo)!important}
+.pie .ok,.pie .peligro,.fijo .ok{font-size:19px}
+input{border:0;border-bottom:3px dashed #c9a777;border-radius:0;background:none;padding:6px 4px;font-size:19px;outline:0}input:focus-visible{outline:0;border-color:var(--rojo)}input::placeholder{color:#a98d6f}label{font-size:14px;color:var(--muted)}label input{color:var(--ink)}
+input[type=range]{border:0;accent-color:var(--rojo)}
+/* Sobre el mapa */
+nav button,#bAjustes svg,#aviso,#oro,#enfria,#espera{box-shadow:2px 3px 0 var(--sm)}
+nav button{font-size:16px}nav button small{font-family:Nunito,sans-serif}nav .act{background:var(--gold)}nav .sube{background:var(--olive)}nav .baja{background:#ffab97}
+nav .sube::after,nav .baja::after{border:0;border-radius:3px;line-height:23px;box-shadow:1px 2px 0 var(--sm)}nav .sube::after{background:var(--ok)}
+#bAjustes svg{border:0;border-radius:4px;background:#fff}#senal{border-radius:4px;font-family:Fredoka,sans-serif;font-weight:700}
+#aviso,#oro,#enfria{border:0;border-radius:3px}#aviso{padding:10px 16px}#oro,.panel.prisa::before{background:var(--gold)}
+#espera{border:0;border-radius:3px;rotate:-1.5deg}#espera b{color:var(--rojo)}
+#joy{border:4px solid #fffdf7cc;background:#3d2b1f55}#joy i{left:32px;top:32px;border:0;background:var(--papel);box-shadow:0 4px 0 var(--sm)}
+/* Hojas: cartulina con celo */
+#hoja{background:rgba(60,40,20,.5)}
+#hojaIn,#modal>div{position:relative;border:0;border-radius:3px;background:var(--papel);box-shadow:var(--carta)}
+#hojaIn::before,#modal>div::before,.ficha::before,#reto::before{content:'';position:absolute;z-index:2;top:-10px;left:28px;width:78px;height:20px;background:rgba(255,226,140,.85);rotate:-5deg;pointer-events:none}
+#hojaIn{padding:22px 18px 18px}#hojaIn:has(>.rueda),#modal>div{overflow:visible}#modal{background:rgba(60,40,20,.55);grid-template-rows:minmax(0,1fr)}#modal .cuerpo{min-height:0}
+h2{color:var(--soft)}#hojaIn h2,#modal h2{line-height:1.1}
+.fijo{border-top:0;box-shadow:0 -10px 12px -10px rgba(110,80,40,.35)}
+.fila{background:var(--warm);font-family:Nunito,sans-serif}.fila.act,.lista .act,.op .act{background:var(--gold)}.fila small{color:var(--muted)}
+.cta{border-radius:3px;background:var(--e1);color:var(--soft)}.mini1,.nota{color:var(--muted)}
+.seis button,.piezas button{border-radius:4px;background:var(--warm);box-shadow:1px 2px 0 var(--sh)}.hueco{border:3px dashed #c9a777;border-radius:4px}.elige button{background:#ffe9b4}
+.piezas .fus{background:var(--olive);color:#213d1c;border-radius:4px;font-family:Fredoka,sans-serif;font-size:14px}
+.bloque.aparte{border-top:3px dashed #c9a777}.prob tbody tr{border-top:2px solid var(--e1)}.prob .dor{background:#fff0c4}
+.vida{border:0;border-radius:0;height:14px;padding:3px;background:var(--ink)}.vida i{background:var(--olive)}
+.sonido button{background:var(--warm);border-radius:3px;min-height:48px;box-shadow:1px 2px 0 var(--sh);font-family:Nunito,sans-serif}.sonido i{border:0;width:46px;height:26px;background:#d8c8ab}.sonido i::after{left:3px;top:3px;width:20px;height:20px;border:0;box-shadow:1px 1px 0 var(--sh)}.sonido [aria-checked=true] i{background:var(--olive)}.sonido [aria-checked=true] i::after{translate:20px 0}
+.qr svg,#cmFoto,#cmBusca{border:0;border-radius:3px;box-shadow:2px 3px 0 var(--sh)}#cmFoto i{border-color:#fff}
+.girito{border-color:#3d2b1f33;border-top-color:var(--ink)}
+.por{border-radius:3px}
+#fN .pie{margin-top:16px}
+/* Tarjetas de jugador */
+.gente>div{border:0;border-radius:3px;box-shadow:2px 3px 0 var(--sh)}.gente>.yo{outline:3px solid var(--ink);outline-offset:1px}.gente .ch{border-left:0;background:var(--papel)}
+#reto{border:0;border-radius:3px;background:#fff6c9;box-shadow:var(--carta);padding:20px 16px 16px}#reto::before{background:rgba(170,215,240,.9)}#reto b{color:var(--rojo)}
+/* Sala */
+#hoja.lob,#hoja.port{background:none}.lob #hojaIn,.port #hojaIn{box-shadow:none;background:none}:is(.lob,.port) #hojaIn::before{content:none}
+.lobTop h2,.port .logo{color:#fff;-webkit-text-stroke-color:var(--soft);filter:drop-shadow(0 4px 0 var(--soft))}
+.ico{width:44px;min-height:44px}
+.papel{border-top:0;background:var(--rayas);box-shadow:0 -6px 0 var(--sh);padding-inline:14px}
+.tarj{border:0;border-radius:3px;background:var(--papel);box-shadow:var(--carta)}.tarj::before{top:-10px;background:rgba(255,226,140,.85)}.opts::before{background:rgba(170,215,240,.9)}
+.tit,.opts>div>span{color:var(--muted)}
+.jugs li{height:40px;border:0;border-radius:3px;box-shadow:1px 2px 0 var(--sh)}.jugs li.yo{outline:3px solid var(--ink)}.jugs em{border-radius:3px;background:#fff9}.jugs li button{font-family:Nunito,sans-serif}
+.acts .inv,.port .inv{background:var(--olive);color:#213d1c}
+.fichas button{border:0;border-radius:4px;background:var(--warm);box-shadow:1px 2px 0 var(--sh);font-family:Nunito,sans-serif;font-weight:800}.fichas .act{background:var(--gold)}.jugar{background:var(--gold)}
+/* Portada: la marca sobre el mapa y el cuaderno debajo */
+#hoja.port{display:block;padding:0;overflow:hidden}.port #hojaIn{height:100%;max-width:none;padding:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto}
+body:has(#hoja.port:not([hidden])) :is(header,#chips,#joy,nav){visibility:hidden}body:has(#hoja.port:not([hidden])) #credito{z-index:6;bottom:auto;right:68px;top:calc(8px + env(safe-area-inset-top))}
+.port .marca{flex:1 0 auto;min-height:220px;width:100%;display:flex;flex-direction:column;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 20px 26px;text-align:center;background:radial-gradient(closest-side,#3d2b1f55,#0000)}
+.port .logo{font-size:clamp(72px,22vw,130px)!important;line-height:.9;margin:0!important;-webkit-text-stroke:12px var(--soft);paint-order:stroke fill;filter:drop-shadow(0 7px 0 var(--soft))}
+#hojaIn .marca p{margin:26px auto 0;max-width:13em;color:#fff;font:400 25px/1.05 "Gochi Hand",Nunito,sans-serif;-webkit-text-stroke:5px var(--soft);paint-order:stroke fill}
+.port .papel{flex:none;gap:22px;padding-top:26px}.port .papel label{margin:0}.port .papel form>.ok{width:100%;margin-top:14px;min-height:54px;font-size:21px}.port .con{display:flex;gap:12px;align-items:center}.port .con button{flex:none;padding-inline:20px}
+.suelto{align-self:center;min-height:44px;padding:0 14px;background:none;box-shadow:none;color:var(--muted);font:800 16px Nunito,sans-serif;text-decoration:underline}
+#hojaIn #uMal{margin:-8px 0!important;text-align:center;color:var(--rojo);font-size:15px}#uMal:empty{display:none}
+.port .aj{position:absolute;z-index:2;right:max(16px,calc(50% - 224px));top:calc(14px + env(safe-area-inset-top))}
+/* Tu personaje */
+.yoVe{border-bottom:0;border-radius:3px 3px 0 0;overflow:hidden}.mues button,.gorros button{border-radius:4px;box-shadow:1px 2px 0 var(--sh)}.gorros button{background:var(--warm)}.mues .act,.gorros .act{outline:3px solid var(--ink);outline-offset:2px}#modal h3{color:var(--soft)}
+/* Combate */
+.panel{background:var(--rayas);box-shadow:0 -6px 0 var(--sh)}.panel p{color:var(--ink);font-size:17px}
+.ficha{border:0;border-radius:3px;box-shadow:var(--carta);padding:12px 12px 9px}.ficha::before{width:52px;height:15px;left:14px;top:-7px}
+#cuenta{border:0;border-radius:4px;box-shadow:2px 3px 0 var(--sm)}.ritmo{border-color:var(--ink);border-radius:3px}
+.panel.prisa .seis button:not(:disabled){background:#ffe9b4}.panel.prisa::before{border:0;border-radius:3px;box-shadow:1px 2px 0 var(--sh)}
+/* Final */
+#final h2,#fFin b{-webkit-text-stroke-color:var(--soft);filter:drop-shadow(0 4px 0 var(--soft))}#fFin b,#fTit.gana{color:var(--gold)}
+.fNum,.dato{border:0;border-radius:3px;background:var(--papel);box-shadow:2px 4px 0 var(--sm)}.fNum b{color:var(--soft)}
+.dato small{font:400 19px/1.1 "Gochi Hand",Nunito,sans-serif;color:var(--rojo)}.sitio::before{border-radius:3px}
+#final .gente>div{box-shadow:2px 4px 0 var(--sm)}#final .gente>.yo{outline-color:var(--gold)}
+#fPie{border-top:0;background:var(--rayas);box-shadow:0 -6px 0 var(--sm)}#fPie p{color:var(--ink)}
+@media(max-height:640px) and (orientation:portrait){.port .marca{min-height:190px;padding-top:calc(58px + env(safe-area-inset-top));padding-bottom:16px}.port .logo{font-size:58px!important}#hojaIn .marca p{margin-top:16px;font-size:22px}.port .papel{gap:16px;padding-top:18px}.jugs li{height:36px}}
+@media(max-height:480px) and (orientation:landscape){.port #hojaIn{flex-direction:row}.port .marca{width:50%;min-height:100%;flex:1}.port .papel{display:flex;justify-content:safe center;width:50%;height:100%;max-width:none;overflow-y:auto}.port .logo{font-size:64px!important}.port .aj{right:auto;left:14px}}
