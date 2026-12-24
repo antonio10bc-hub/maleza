@@ -24,7 +24,7 @@ G.equipo.forEach(b => b.e = ANTES[b.e] || b.e);
 for (const k in ANTES) if (G.vistos[k]) { G.vistos[ANTES[k]] = Math.max(G.vistos[ANTES[k]] || 0, G.vistos[k]); delete G.vistos[k]; }
 // Mapa activo. El primero, dibujado a mano, es el 0; los demás salen de «Crear mapa».
 let D; // el propio G hace de mapa 0
-let limite, foto = null;
+let limite, foto = null, cuadroP = null;
 const zonas = () => D.zonas || HIERBA;
 const generado = () => D !== G;
 const edificios = () => generado() ? D.edif : [CASA, ...EDIFICIOS];
@@ -158,11 +158,11 @@ function cuadro(t) {
   const dt = Math.min(.05, (t - antes) / 1000); antes = t;
   if (!$('combate').hidden) return;
   if (modo === 'casa' && libre()) {
-    const [jx, jy] = mando();
-    if (jx || jy) { const p = [yo[0] + jx * 3.2 * dt, yo[1] + jy * 3.2 * dt]; if (dentro(p, limite) && (!edificios().some(e => dentro(p, e)) || edificios().some(e => dentro(yo, e)))) mueve(p, .3); }
+    const [jx, jy] = mando(), vel = generado() ? 5 : 3.2;
+    if (jx || jy) { const p = [yo[0] + jx * vel * dt, yo[1] + jy * vel * dt]; if (dentro(p, limite) && (!edificios().some(e => dentro(p, e)) || edificios().some(e => dentro(yo, e)))) mueve(p, .3); }
   }
   const f = Math.min(1, dt * (modo === 'gps' ? 4 : 20)); pinta[0] += (yo[0] - pinta[0]) * f; pinta[1] += (yo[1] - pinta[1]) * f;
-  const todo = vista !== 'mapa' || entero, [mx, my, mw, mh] = marco, z = todo ? Math.min(W / (mw + 6), (H - 240) / (mh + 6)) : Math.max(generado() ? 10 : 15, Math.min(W, H) / (generado() ? 38 : 23));
+  const todo = vista !== 'mapa' || entero, [mx, my, mw, mh] = marco, z = todo ? Math.min(W / (mw + 6), (H - 240) / (mh + 6)) : zJuego();
   const cx = todo ? mx : pinta[0], cy = todo ? my : pinta[1], g = Math.min(1, dt * 7);
   cam.x += (cx - cam.x) * g; cam.y += (cy - cam.y) * g; cam.z += (z - cam.z) * g;
   c.fillStyle = '#c69a68'; c.fillRect(0, 0, W, H);
@@ -184,18 +184,13 @@ function cuadro(t) {
   c.restore();
   if (vista === 'mapa' && !entero && generado()) brujula();
 }
+const zJuego = () => Math.max(16, Math.min(W, H) / 23);
 let marco = [0, 0, 26, 36];
 function encuadra() { const x = limite.map(p => p[0]), y = limite.map(p => p[1]), a = Math.min(...x), b = Math.max(...x), d = Math.min(...y), e = Math.max(...y); marco = [(a + b) / 2, (d + e) / 2, b - a, e - d]; }
 function suelo() {
   const r = D.r;
   c.fillStyle = '#4a5a35'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8);
-  c.save(); c.beginPath(); c.rect(-r, -r, 2 * r, 2 * r); c.clip();
-  if (foto) c.drawImage(foto, -r, -r, 2 * r, 2 * r);
-  else { c.fillStyle = '#d2b680'; c.fillRect(-r, -r, 2 * r, 2 * r); }
-  if (!foto) for (const a of D.agua) { c.beginPath(); for (const l of a) { l.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); } c.fillStyle = '#5fb0bd'; c.fill('evenodd'); }
-  if (!foto) for (const [a, l] of D.caminos) { camino(l, false); c.strokeStyle = a < 0 ? '#5fb0bd' : '#ead6ac'; c.lineWidth = Math.abs(a); c.stroke(); }
-  for (const e of D.edif) { camino(e); if (!foto) { c.fillStyle = '#c9744c'; c.fill(); } else { c.fillStyle = '#d9734426'; c.fill(); } c.strokeStyle = foto ? '#35211a99' : '#35211a'; c.lineWidth = .3; c.stroke(); }
-  c.restore();
+  if (cuadroP) Pintor.dibuja(c, cuadroP, cam, W / 2 / cam.z, H / 2 / cam.z);
   c.beginPath(); c.rect(-r * 4, -r * 4, r * 8, r * 8); limite.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = '#26331dA8'; c.fill('evenodd');
   camino(limite); c.strokeStyle = '#35211a'; c.lineWidth = .9; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .4; c.stroke();
 }
@@ -219,8 +214,14 @@ function brujula() {
   c.fillStyle = '#35211a'; c.font = '800 14px Nunito,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.round(d) + ' m', 0, 1); c.restore();
 }
 function jugador(t) {
-  const e = generado() ? (vista !== 'mapa' || entero ? Math.max(1.5, 15 / cam.z) : 1.45) : entero ? 1.3 : 1;
-  c.save(); c.translate(...pinta); c.scale(e, e); figura(t, e); c.restore();
+  if (vista !== 'mapa' || entero) return chincheta();
+  c.save(); c.translate(...pinta); c.scale(PERSONA, PERSONA); figura(t, PERSONA); c.restore();
+}
+const PERSONA = .85; // unos 2 m con sombrero, sea cual sea el tamaño del mapa
+function chincheta() {
+  c.save(); c.translate(...pinta); c.scale(1 / cam.z, 1 / cam.z); c.lineWidth = 2.5; c.strokeStyle = '#35211a';
+  c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-4, -9, -12, -13, -12, -22); c.arc(0, -22, 12, Math.PI, 0); c.bezierCurveTo(12, -13, 4, -9, 0, 0); c.closePath(); c.fillStyle = '#d9482b'; c.fill(); c.stroke();
+  c.beginPath(); c.arc(0, -22, 4.5, 0, 7); c.fillStyle = '#fff4dc'; c.fill(); c.restore();
 }
 function figura(t, e) {
   const x = 0, y = 0, s = dist(yo, pinta) > .05 ? Math.abs(Math.sin(t / 110)) * .18 : 0;
@@ -304,10 +305,12 @@ function cuaderno() {
 const esc = t => String(t).replace(/[&<>"']/g, x => `&#${x.charCodeAt()};`);
 async function usaMapa(id) {
   D = G.mapas.find(m => m.id === id) || G; G.actual = generado() ? D.id : 0; guarda();
-  foto = null; limite = generado() ? D.lim || circulo(D.r) : PARCELA; encuadra();
+  foto = cuadroP = null; limite = generado() ? D.lim || circulo(D.r) : PARCELA; encuadra();
   yo = generado() ? Mapas.hueco(D, [D.camp[0] + 1, D.camp[1] + 3]) : P([[715, 425]])[0]; pinta = [...yo]; ancla = [...yo]; cam.x = yo[0]; cam.y = yo[1]; entero = false; primera = true; lejos = false; pasos = 0;
   $('eReset').textContent = generado() ? 'Repartir otra vez' : 'Las de fábrica'; $('credito').hidden = !generado(); siembra();
-  if (generado() && D.foto) { const m = D; try { const b = await Mapas.fotos('get', m.id), i = b && await createImageBitmap(b); if (D === m) foto = i || null; } catch {} if (D === m && !foto) avisa('No encuentro la foto de este mapa. Créalo otra vez para recuperarla.', 6000); }
+  if (generado() && D.foto) { const m = D; try { const b = await Mapas.fotos('get', m.id), i = b && await createImageBitmap(b); if (D === m) foto = i || null; } catch {} if (D !== m) return; if (!foto) avisa('No encuentro la foto de este mapa. Créalo otra vez para recuperarla.', 6000); }
+  if (generado()) { const m = D, t = $('aviso').textContent; if (!t) avisa('Dibujando el mapa…', 0); await espera(50); if (D !== m) return; if (!t) avisa('', 0); }
+  if (generado()) cuadroP = Pintor.prepara(D, foto, Math.min(40, zJuego() * Math.min(devicePixelRatio || 1, 2)));
   if (modo === 'gps' && !D.origen) calibra();
 }
 function listaMapas() {
