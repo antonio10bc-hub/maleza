@@ -290,17 +290,29 @@ const orden = (a, b) => nivelDe(b) - nivelDe(a) || a.localeCompare(b);
 // Cada pieza sale en un solo sitio: o en el equipo o en la reserva.
 function equipo(cambio) { // cambio: pieza de la reserva que espera hueco con el equipo lleno
   const libres = p => G.piezas[p] - G.seis.filter(q => q === p).length, res = Object.keys(G.piezas).filter(p => libres(p) > 0).sort(orden), n = G.seis.length, total = res.reduce((a, p) => a + libres(p), 0);
-  abre(`<h2>Tu equipo <span class="cta">${n} de 6</span></h2><p>${cambio ? `<b>¿Por cuál cambias ${nombre(cambio)}?</b> Tócala aquí abajo.` : n ? 'Con estas compites. Toca una para quitarla.' : 'Está vacío. Mete piezas de la reserva.'}</p>
+  abre(`<div class="rueda"><div class="bloque"><h2>Tu equipo <span class="cta">${n} de 6</span></h2><p class="mini1">${cambio ? `<b>¿Cuál cambias por ${nombre(cambio)}?</b>` : n ? 'Compites con estas. Toca para quitar.' : 'Vacío. Mete piezas de la reserva.'}</p>
     <div class="seis ${cambio ? 'elige' : ''}">${Array.from({ length: 6 }, (_, i) => G.seis[i] ? `<button data-q="${i}">${ficha(G.seis[i])}</button>` : '<span class="hueco"></span>').join('')}</div>
-    <h2>En la reserva <span class="cta">${total}</span></h2><p>${!total ? 'Todas tus piezas están en el equipo.' : n < 6 ? 'No las estás usando. Toca una para meterla en el equipo.' : 'No las estás usando. El equipo está lleno: toca una para cambiarla por otra.'}</p>
-    <div class="lista piezas">${res.map(p => `<button data-p="${p}" class="${p === cambio ? 'act' : ''}">${ficha(p, libres(p) > 1 ? `<i class="por">×${libres(p)}</i>` : '')}</button>`).join('')}</div>
-    <h2>Qué sale en las cajas</h2><p>Piedra, papel y tijera, por igual. El nivel depende de la caja:</p>
-    <table class="prob"><thead><tr><th>Nivel</th>${PROB.map((_, i) => `<th><b class="nv n${i + 1}">${i + 1}</b></th>`).join('')}</tr></thead><tbody>${[['Normal', PROB], ['Dorada', PROB_ORO]].map(([t, l]) => `<tr class="${l === PROB_ORO ? 'dor' : ''}"><th>${t}</th>${l.map(x => `<td>${x ? x + ' %' : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table>
-    <div class="pie">${modo === 'gps' ? '<button id="reCal">Volver a calibrar el GPS</button>' : ''}<button class="ok" id="cerrar">Volver al mapa</button></div>`);
-  const otra = c => { guarda(); const y = $('hoja').scrollTop; equipo(c); $('hoja').scrollTop = c ? 0 : y; };
+    </div><div class="bloque"><h2>En la reserva <span class="cta">${total}</span></h2><p class="mini1">${!total ? 'Todas tus piezas están en el equipo.' : n < 6 ? 'Sin usar. Toca para meter en el equipo.' : 'Sin usar. Toca para cambiar por otra.'}</p>
+    <div class="lista piezas">${res.map(p => `<div><button data-p="${p}" class="${p === cambio ? 'act' : ''}">${ficha(p, libres(p) > 1 ? `<i class="por">×${libres(p)}</i>` : '')}</button>${libres(p) >= 3 && nivelDe(p) < NIVELES ? `<button class="fus" data-f="${p}" aria-label="Fusionar tres: ${nombre(p)}">Fusionar</button>` : ''}</div>`).join('')}</div></div>
+    <div class="bloque aparte"><h2>Qué sale en las cajas</h2><p>Piedra, papel y tijera, por igual. El nivel depende de la caja:</p>
+    <table class="prob"><thead><tr><th>Nivel</th>${PROB.map((_, i) => `<th><b class="nv n${i + 1}">${i + 1}</b></th>`).join('')}</tr></thead><tbody>${[['Normal', PROB], ['Dorada', PROB_ORO]].map(([t, l]) => `<tr class="${l === PROB_ORO ? 'dor' : ''}"><th>${t}</th>${l.map(x => `<td>${x ? x + ' %' : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table>${modo === 'gps' ? '<button id="reCal">Volver a calibrar el GPS</button>' : ''}</div></div>
+    <div class="pie fijo"><button class="ok" id="cerrar">Volver al mapa</button></div>`);
+  const rueda = () => $('hojaIn').querySelector('.rueda'), otra = c => { guarda(); const y = rueda().scrollTop; equipo(c); rueda().scrollTop = c ? 0 : y; };
   $('hojaIn').querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cambio ? G.seis.splice(+b.dataset.q, 1, cambio) : G.seis.splice(+b.dataset.q, 1); otra(); });
   $('hojaIn').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = b.dataset.p; if (G.seis.length < 6) { G.seis.push(p); otra(); } else otra(p === cambio ? undefined : p); });
+  $('hojaIn').querySelectorAll('[data-f]').forEach(b => b.onclick = () => fusiona(b.dataset.f));
   $('cerrar').onclick = cierra; if ($('reCal')) $('reCal').onclick = () => { cierra(); calibra(); };
+}
+// Tres iguales de la reserva hacen una del nivel siguiente. Se guarda antes de la animación.
+async function fusiona(p) {
+  const q = tipoDe(p) + (nivelDe(p) + 1), y = $('hojaIn').querySelector('.rueda').scrollTop;
+  if (nivelDe(p) >= NIVELES || G.piezas[p] - G.seis.filter(x => x === p).length < 3) return;
+  G.piezas[p] -= 3; if (!G.piezas[p]) delete G.piezas[p]; G.piezas[q] = (G.piezas[q] || 0) + 1; guarda();
+  abre(`<div class="abrir premio fusion"><h2>Fusionando…</h2><div class="horno">${[0, 1, 2].map(i => `<div class="t${i}">${ficha(p)}</div>`).join('')}</div><p>Tres de nivel ${nivelDe(p)}</p></div>`);
+  pip(262, 330, 392, 440, 523, 587, 659); navigator.vibrate?.([30, 120, 40, 90, 50, 60, 60, 40, 70]); await espera(quieto ? 200 : 1250);
+  pip(784, 988, 1319); navigator.vibrate?.(200);
+  abre(`<div class="abrir premio n${nivelDe(q)}"><h2>¡${nombre(q)}!</h2><div class="sale nace">${ficha(q)}${Array.from({ length: 10 }, (_, i) => `<i class="chispa" style="--a:${i * 36}deg"></i>`).join('')}</div><p>Va a la reserva.</p><div class="pie"><button class="ok" id="sigue">Volver al equipo</button></div></div>`);
+  $('sigue').onclick = () => { equipo(); $('hojaIn').querySelector('.rueda').scrollTop = y; };
 }
 $('bEquipo').onclick = () => equipo();
 
@@ -428,7 +440,8 @@ async function juega(x) {
   if (r <= 0) { x.fuera = true; a.classList.add('fuera'); } if (r >= 0) { y.fuera = true; b.classList.add('fuera'); }
   pip(...(r > 0 ? [523, 659] : r < 0 ? [262, 196] : [330, 330]));
   const t = !r ? 'Iguales: caen las dos.' : igual ? `Gana el nivel ${nivelDe(g)}. ${r > 0 ? '¡Punto para ti!' : `Punto para ${B.nombre}.`}` : `${TIPOS[tipoDe(g)].n} ${TIPOS[tipoDe(g)].verbo} ${TIPOS[tipoDe(p)].n.toLowerCase()}. ${r > 0 ? '¡Punto para ti!' : `Punto para ${B.nombre}.`}`;
-  $('texto').textContent = t; pintaEquipos(); await espera(1500);
+  $('texto').textContent = t; pintaEquipos(); await espera(1300);
+  a.classList.add('fuera'); b.classList.add('fuera'); await espera(400); a.innerHTML = b.innerHTML = ''; // el ganador también se retira: cada turno empieza de cero
   const m = vivas(B.mio).length, n = vivas(B.riv).length; if (m && n) return turno(`${t} ¿Qué sacas ahora?`);
   if (m) { G.victorias++; guarda(); pip(523, 659, 784, 1047); navigator.vibrate?.([60, 40, 60, 40, 200]); }
   $('texto').textContent = m ? `¡Has ganado a ${B.nombre}!` : n ? `Gana ${B.nombre}. Tus piezas siguen siendo tuyas.` : 'Empate: no queda nadie en pie.';

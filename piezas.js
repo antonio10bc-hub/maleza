@@ -8,7 +8,7 @@ const TIPOS = {
   tijera: { n: 'Tijera', gana: 'papel', verbo: 'corta a' },
 };
 // Un material por nivel: [base, luz, sombra]
-const TONOS = [['#b3a89c', '#d9d1c6', '#82766b'], ['#7fae4e', '#b4d77a', '#557b35'], ['#4fa6c9', '#93d6e8', '#33748f'], ['#9a78cf', '#c9aef0', '#6a4c9c'], ['#f0b32f', '#ffe08a', '#b97a18']];
+const TONOS = [['#b3a89c', '#d9d1c6', '#82766b'], ['#4a9fd0', '#9adcf2', '#2f6f96'], ['#9a70d6', '#cfb2f5', '#67459f'], ['#f5bf2c', '#ffe68c', '#bd8415'], ['#e0452f', '#ff9a80', '#9c2517']]; // gris, azul, morado, amarillo, rojo
 const tipoDe = p => p.slice(0, -1), nivelDe = p => +p.slice(-1);
 const nombre = p => `${TIPOS[tipoDe(p)].n} nivel ${nivelDe(p)}`;
 // 1 gana a, -1 gana b, 0 caen las dos

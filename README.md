@@ -18,3 +18,5 @@ Tinta marrón oscura (`TINTA`), luz desde arriba a la izquierda, tres tonos por 
 ## Ritmo
 
 Pensado para partidas de hasta una hora. En `juego.js`: `VUELVE` (segundos hasta que sale otra caja) y `ORO_CADA` (segundos entre cajas doradas). En `mapas.js`: `cuantas` (cajas por mapa).
+
+Tres piezas iguales de la reserva se fusionan en una del nivel siguiente (`fusiona`). Colores por nivel: gris, azul, morado, amarillo y rojo (`TONOS` en `piezas.js` y `.nv` en `style.css`).
