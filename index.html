@@ -6,11 +6,15 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#5b3a24">
 <title>Maleza</title>
+<link rel="icon" type="image/png" sizes="48x48" href="arte/icono-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="arte/icono-192.png">
+<link rel="apple-touch-icon" href="arte/icono-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="mapa" aria-label="Mapa del terreno"></canvas>
-<header><b id="titulo">Maleza</b><span id="senal" role="status">Sin GPS</span><button id="bAjustes" aria-label="Ajustes"><img src="arte/ajustes.webp" alt="" width="240" height="240"></button></header>
+<header><b id="titulo">Maleza</b><span id="senal" role="status">Sin GPS</span><button id="bAjustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.03 4.87L10.24 1.75L13.76 1.75L13.97 4.87L15.65 5.56L18.00 3.51L20.49 6.00L18.44 8.35L19.13 10.03L22.25 10.24L22.25 13.76L19.13 13.97L18.44 15.65L20.49 18.00L18.00 20.49L15.65 18.44L13.97 19.13L13.76 22.25L10.24 22.25L10.03 19.13L8.35 18.44L6.00 20.49L3.51 18.00L5.56 15.65L4.87 13.97L1.75 13.76L1.75 10.24L4.87 10.03L5.56 8.35L3.51 6.00L6.00 3.51L8.35 5.56Z M15.3 12a3.3 3.3 0 1 0-6.6 0a3.3 3.3 0 1 0 6.6 0Z"/></svg></button></header>
 <div id="chips"><div id="oro" hidden></div><div id="enfria" hidden></div><p id="aviso" role="status"></p></div>
 <div id="espera" role="status" hidden><b></b><p></p></div>
 <div id="joy" hidden><i></i></div>
@@ -48,6 +52,7 @@
     <div id="acciones"></div>
   </div>
 </section>
+<section id="modal" hidden></section>
 <section id="hoja" hidden><div id="hojaIn"></div></section>
 <section id="final" hidden aria-label="Final de la partida"></section>
 <div id="reto" role="alertdialog" aria-live="assertive" hidden></div>

@@ -24,3 +24,10 @@ r.duelos=[];a.ban={};b.ban={};L.opera(r,a,{k:'reto',a:b.id});L.opera(r,b,{k:'res
 {const y=vm.createContext({console,Math});vm.runInContext(fs.readFileSync(R+'mapas.js','utf8')+';globalThis.X={Mapas,dentro,circulo}',y);const{Mapas:Q,dentro,circulo}=y.X;const c=(a,b,r)=>circulo(r).map(p=>[p[0]+a,p[1]+b]);
  const m={r:120,edif:[[[-5,-5],[5,-5],[5,5],[-5,5]]],caminos:[[2,[[-60,0],[-20,0]]]],agua:[],zonas:[c(-40,0,14),c(50,30,20)]};const l=Q.sitios(m,null,Q.cuantas(m));A(l.length>=4);let n=[0,0];for(let i=0;i<30;i++)for(const k of Q.sitios(m,null,8)){const z=m.zonas.findIndex(z=>dentro([k.x,k.y],z));A(z>=0,'caja fuera de zona');n[z]++}A(n[0]&&n[1],'salen en todas');delete m.zonas;A(Q.sitios(m,null,8).length===8);console.log('zonas bien',n.join(' '))}
 console.log('reglas bien; de 300 combates',gana,'directos y',emp,'con desempate');
+{ // aspecto: camiseta única, valores raros fuera y solo en la sala
+  const q=L.nueva();L.entra(q,id(0),'A',{c:3,pi:4,pe:3,so:12});L.entra(q,id(1),'B',{c:3,pi:99,pe:4,so:-1});const [u,v]=q.jug;
+  A.deepEqual([u.c,u.pi,u.pe,u.so],[3,4,3,12]);A(v.c!==3&&v.pi===1&&v.pe===0&&v.so===1,'color repetido o valores raros');
+  L.opera(q,v,{k:'av',c:3});A(v.c!==3,'no se puede quitar el color a otro');L.opera(q,v,{k:'av',c:7,pi:0,so:0});A.deepEqual([v.c,v.pi,v.so],[7,0,0]);
+  L.opera(q,v,{k:'av',c:'x',pi:1.5,so:null});A.deepEqual([v.c,v.pi,v.so],[7,0,0]);
+  L.empieza(q,mundo,[]);L.opera(q,v,{k:'av',c:8});A.equal(v.c,7,'en partida no se cambia');console.log('aspecto bien');
+}

@@ -58,14 +58,14 @@ const Final = (() => {
   const titulo = g => g.length > 1 ? `Empate: ${g.map(j => j.n).join(' y ')}` : g[0].id === S.id ? '¡Has ganado!' : `¡Gana ${g[0].n}!`;
   function sube(el, n) { if (quieto || !n) return; const t0 = performance.now(), f = () => { const k = Math.min(1, (performance.now() - t0) / 700); el.textContent = Math.round(n * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(f); }; f(); }
   function confeti(g) {
-    if (quieto) return; const d = document.createElement('div'), col = [...g.map(j => COLORES[j.c]), '#ffd84a', '#fff4dc', '#8fc951']; d.className = 'confeti'; d.setAttribute('aria-hidden', 'true');
+    if (quieto) return; const d = document.createElement('div'), col = [...g.map(j => COLORES[j.c]), '#ffd84a', '#fffaf0', '#9fd38f']; d.className = 'confeti'; d.setAttribute('aria-hidden', 'true');
     d.innerHTML = Array.from({ length: 80 }, (_, i) => `<i style="left:${az(-2, 100)}%;background:${col[i % col.length]};--x:${az(-70, 70)}px;--g:${az(360, 1100)}deg;animation-delay:${i < 45 ? az(0, .5) : az(.8, 2.2)}s;animation-duration:${az(1.9, 3.2)}s"></i>`).join('');
     $('final').append(d); setTimeout(() => d.remove(), 5600);
   }
   // El monigote de quien gana, dando saltos en su tarjeta
   function baila() {
     if (!v) return; const t = performance.now(), mapa = c;
-    if (!$('fClas').hidden) document.querySelectorAll('#final .campeon canvas').forEach(q => { const x = q.getContext('2d'), s = quieto ? 0 : Math.abs(Math.sin(t / 210)); x.clearRect(0, 0, 140, 150); x.save(); x.translate(70, 143 - s * 14); x.scale(45, 45); x.lineJoin = 'round'; c = x; try { figura(t, true, Math.sin(t / 660) > 0 ? 1 : -1, q.dataset.c); } finally { c = mapa; x.restore(); } });
+    if (!$('fClas').hidden) document.querySelectorAll('#final .campeon canvas').forEach(q => { const x = q.getContext('2d'), s = quieto ? 0 : Math.abs(Math.sin(t / 210)), j = S.sala && Reglas.jug(S.sala, q.dataset.j); if (!j) return; x.clearRect(0, 0, 280, 300); x.save(); x.translate(140, 288 - s * 24); x.scale(86, 86); x.lineJoin = 'round'; c = x; try { figura(t, true, Math.sin(t / 660) > 0 ? 1 : -1, j); } finally { c = mapa; x.restore(); } });
     requestAnimationFrame(baila);
   }
   function pie() {
@@ -78,7 +78,7 @@ const Final = (() => {
     const F = $('final'); F.className = l.length > 6 ? 'muchos' : ''; F.hidden = false;
     F.innerHTML = `<div class="fEsc" id="fFin"><b>¡Partida acabada!</b></div>
       <div class="fEsc" id="fCta" hidden><h2>Así ha ido</h2><div class="fNums">${cuentas.map(([n, a, b]) => `<div class="fNum"><b>${n}</b><span>${n === 1 ? a : b}</span></div>`).join('')}</div></div>
-      <div id="fClas" hidden><div id="fRueda"><h2 id="fTit" aria-live="polite">Clasificación</h2>${l.map((j, i) => { const f = filaPuesto(j, i, l); if (g.includes(j)) f.h = `<canvas width="140" height="150" data-c="${COLORES[j.c]}" aria-hidden="true"></canvas>` + f.h.replace(' (tú)</b>', '</b>'); return `<div class="sitio" data-n="${lugar(l, j)}">${gente(r, [{ ...f, on: true }])}</div>`; }).join('')}
+      <div id="fClas" hidden><div id="fRueda"><h2 id="fTit" aria-live="polite">Clasificación</h2>${l.map((j, i) => { const f = filaPuesto(j, i, l); if (g.includes(j)) f.h = `<canvas width="280" height="300" data-j="${j.id}" aria-hidden="true"></canvas>` + f.h.replace(' (tú)</b>', '</b>'); return `<div class="sitio" data-n="${lugar(l, j)}">${gente(r, [{ ...f, on: true }])}</div>`; }).join('')}
       ${datos.length ? `<div id="fExtra" hidden><h2>Lo más destacado</h2>${datos.map(d => `<div class="dato"><span><small>${d.t}</small><b>${esc(d.n)}</b></span><em>${d.d}</em></div>`).join('')}</div>` : ''}</div><div class="pie" id="fPie" hidden></div></div>`;
     v = { t0: performance.now() - r.tras * 1000, i: 0, pie: false, h: '' }; v.q = guion(l, g, datos, cuentas); v.reloj = setInterval(paso, 50); paso(); baila();
   }

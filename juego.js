@@ -158,12 +158,12 @@ function cuadro(t) {
   const todo = vista !== 'mapa' || entero, [mx, my, mw, mh] = marco, z = todo ? Math.min(W / (mw + 6), (H - 240) / (mh + 6)) : zJuego();
   const cx = todo ? mx : pinta[0], cy = todo ? my : pinta[1], g = Math.min(1, dt * 7);
   cam.x += (cx - cam.x) * g; cam.y += (cy - cam.y) * g; cam.z += (z - cam.z) * g;
-  c.fillStyle = '#c69a68'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#e3cfa9'; c.fillRect(0, 0, W, H);
   c.save(); c.translate(W / 2, H / 2); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); c.lineJoin = c.lineCap = 'round';
   if (generado()) suelo(); else {
   for (const [x, y, r] of matas) bola(x, y, r, '#a98a4c');
-  for (const l of CAMINOS) { camino(l, false); for (const [q, w] of [['#a5824c', 4.4], ['#f8e6bd', 4.1], [PALETA.senda, 3.6]]) { c.strokeStyle = q; c.lineWidth = w; c.stroke(); } }
-  camino(PARCELA); c.fillStyle = '#e6c78e'; c.fill(); Pintor.textura(c, -90, -70, 180, 140, 9); camino(PARCELA); c.strokeStyle = TINTA; c.lineWidth = .55; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .25; c.stroke();
+  for (const l of CAMINOS) { camino(l, false); for (const [q, w] of [['#cfae78', 4.4], ['#fdf3d8', 4.1], [PALETA.senda, 3.6]]) { c.strokeStyle = q; c.lineWidth = w; c.stroke(); } }
+  camino(PARCELA); c.fillStyle = '#efdcb4'; c.fill(); Pintor.textura(c, -90, -70, 180, 140, 9); camino(PARCELA); c.strokeStyle = TINTA; c.lineWidth = .55; c.stroke(); c.strokeStyle = '#fffaf0'; c.lineWidth = .25; c.stroke();
   }
   if (generado()) campamento(t); else { for (const e of [...EDIFICIOS, CASA]) Pintor.sombraCasa(c, e); EDIFICIOS.forEach((e, i) => Pintor.casa(c, e, TEJAS[[2, 1, 2][i]])); Pintor.casa(c, CASA, TEJAS[0]); }
   const kc = todo ? Math.max(1.1, 17 / cam.z) : 1.1; // en la vista completa, tamaño de icono
@@ -173,8 +173,8 @@ function cuadro(t) {
   if (vista === 'mapa' || modo === 'gps' && D.origen) cosas.push([pinta[1], () => jugador(t)]);
   cosas.sort((a, b) => a[0] - b[0]).forEach(k => k[1]()); // de atrás adelante
   if (!generado()) ARBOLES.forEach(([x, y, r], i) => r && Pintor.arbol(c, x, y, r, COPAS[i]));
-  if (trazo?.length > 1) { const z = vista === 'zonas'; camino(trazo, z); if (z) { c.fillStyle = '#ffd84a55'; c.fill(); } c.strokeStyle = z ? '#fff' : '#d9482b'; c.lineWidth = z ? 4 / cam.z : .35; c.stroke(); }
-  if (puntoCal && vista === 'calibrar') { bola(...puntoCal, 1.1, '#fff'); bola(...puntoCal, .75, '#d9482b'); }
+  if (trazo?.length > 1) { const z = vista === 'zonas'; camino(trazo, z); if (z) { c.fillStyle = '#ffd84a55'; c.fill(); } c.strokeStyle = z ? '#fff' : '#d9483a'; c.lineWidth = z ? 4 / cam.z : .35; c.stroke(); }
+  if (puntoCal && vista === 'calibrar') { bola(...puntoCal, 1.1, '#fff'); bola(...puntoCal, .75, '#d9483a'); }
   c.restore();
   if (vista === 'mapa' && !entero) brujula();
 }
@@ -183,10 +183,10 @@ let marco = [0, 0, 26, 36];
 function encuadra() { const x = limite.map(p => p[0]), y = limite.map(p => p[1]), a = Math.min(...x), b = Math.max(...x), d = Math.min(...y), e = Math.max(...y); marco = [(a + b) / 2, (d + e) / 2, b - a, e - d]; }
 function suelo() {
   const r = D.r;
-  c.fillStyle = '#4a5a35'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8);
+  c.fillStyle = '#86a577'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8);
   if (cuadroP) Pintor.dibuja(c, cuadroP, cam, W / 2 / cam.z, H / 2 / cam.z);
-  c.beginPath(); c.rect(-r * 4, -r * 4, r * 8, r * 8); limite.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = '#26331dA8'; c.fill('evenodd');
-  camino(limite); c.strokeStyle = TINTA; c.lineWidth = .9; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .4; c.stroke();
+  c.beginPath(); c.rect(-r * 4, -r * 4, r * 8, r * 8); limite.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = '#4b633fA0'; c.fill('evenodd');
+  camino(limite); c.strokeStyle = TINTA; c.lineWidth = .9; c.stroke(); c.strokeStyle = '#fffaf0'; c.lineWidth = .4; c.stroke();
 }
 function campamento(t) {
   if (Arte.hojas.mapa) {
@@ -208,7 +208,7 @@ function brujula() {
   if (!q) return;
   const px = (q[0] - cam.x) * cam.z, py = (q[1] - cam.y) * cam.z; if (Math.abs(px) < W / 2 - 30 && Math.abs(py) < H / 2 - 150) return;
   const a = Math.atan2(py, px), k = Math.min((W / 2 - 42) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - (modo === 'casa' && a > 0 ? 305 : 185)) / Math.abs(Math.sin(a) || 1e-6)), x = W / 2 + Math.cos(a) * k, y = H / 2 + Math.sin(a) * k;
-  c.save(); c.translate(x, y); c.fillStyle = oro ? '#ffe89a' : '#fff4dc'; c.strokeStyle = TINTA; c.lineWidth = 3;
+  c.save(); c.translate(x, y); c.fillStyle = oro ? '#fff3c4' : '#fffaf0'; c.strokeStyle = TINTA; c.lineWidth = 3;
   c.save(); c.rotate(a); const s = ARTE.indica, bien = Arte.pinta(c, oro ? 'indicaOro' : 'indica', 0, 0, 52 * s[2] / s[3], s[3] / 2 / s[2], .5); c.restore(); // el centro del círculo es el del dibujo
   if (!bien) { c.beginPath(); c.arc(0, 0, 25, 0, 7); c.fill(); c.stroke(); }
   if (!bien) { c.save(); c.rotate(a); c.beginPath(); c.moveTo(37, 0); c.lineTo(24, -9); c.lineTo(24, 9); c.closePath(); c.fillStyle = oro ? '#ffc928' : '#d39a5b'; c.fill(); c.stroke(); c.restore(); }
@@ -216,23 +216,23 @@ function brujula() {
 }
 function jugador(t) {
   if (Math.abs(yo[0] - pinta[0]) > .04) mira = Math.sign(yo[0] - pinta[0]);
-  const col = enSala() && Sala.mio() ? COLORES[Sala.mio().c] : '#d9482b';
+  const col = enSala() && Sala.mio() || Sala.S.av;
   if (vista !== 'mapa' || entero) return chincheta(pinta, col);
   c.save(); c.translate(...pinta); c.scale(PERSONA, PERSONA);
   if (modo === 'gps') { c.beginPath(); c.arc(0, 0, Math.min(prec, 12) / PERSONA, 0, 7); c.fillStyle = '#ffffff2b'; c.fill(); }
   figura(t, dist(yo, pinta) > .05, mira, col); c.restore();
 }
 const PERSONA = .85; // unos 2 m con sombrero, sea cual sea el tamaño del mapa
-function chincheta(p, col, k = 1) {
-  c.save(); c.translate(...p); c.scale(k, k); c.scale(1 / cam.z, 1 / cam.z); if (Arte.persona(c, 3, col, 0, 0, 34)) return c.restore(); c.lineWidth = 2.5; c.strokeStyle = TINTA;
+function chincheta(p, y, k = 1) {
+  const col = COLORES[y.c]; c.save(); c.translate(...p); c.scale(k, k); c.scale(1 / cam.z, 1 / cam.z); c.lineWidth = 2.5; c.strokeStyle = TINTA;
   c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-4, -9, -12, -13, -12, -22); c.arc(0, -22, 12, Math.PI, 0); c.bezierCurveTo(12, -13, 4, -9, 0, 0); c.closePath(); c.fillStyle = col; c.fill(); c.stroke();
-  c.beginPath(); c.arc(0, -22, 4.5, 0, 7); c.fillStyle = '#fff4dc'; c.fill(); c.restore();
+  c.beginPath(); c.arc(0, -22, 4.5, 0, 7); c.fillStyle = '#fffaf0'; c.fill(); c.lineWidth = 2; c.stroke(); c.lineWidth = 2.2; c.strokeStyle = '#ffffff99'; c.beginPath(); c.arc(0, -22, 8.6, 3.5, 4.6); c.stroke(); c.restore();
 }
 let mira = 1;
 const tono = (hex, k) => '#' + [1, 3, 5].map(i => Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k + (k > 1 ? 14 : 0) | 0).toString(16).padStart(2, '0')).join('');
-function figura(t, anda, mira, col) {
-  const paso = anda && !quieto ? [1, 0, 2, 0][(t / 130 | 0) % 4] : 0;
-  if (Arte.hojas.exploradores) { c.fillStyle = SOMBRA; c.beginPath(); c.ellipse(.1, .02, .75, .25, 0, 0, 7); c.fill(); c.save(); c.scale(mira, 1); const bien = Arte.persona(c, paso, col, 0, paso ? -.06 : .06, 2.3); c.restore(); if (bien) return; }
+function figura(t, anda, mira, y) { // y: jugador o aspecto { c: camiseta, pi: piel, pe: peinado, so: sombrero }
+  const paso = anda && !quieto ? [1, 0, 2, 0][(t / 130 | 0) % 4] : 0, col = COLORES[y.c];
+  if (Arte.hojas.explorador) { c.fillStyle = SOMBRA; c.beginPath(); c.ellipse(.1, .02, .75, .25, 0, 0, 7); c.fill(); c.save(); c.scale(mira, 1); Arte.persona(c, y, paso, 0, .06, 2.32); c.restore(); return; }
   const p = anda && !quieto ? Math.sin(t / 95) : 0, s = Math.abs(p) * .12;
   const caja = (x, y, w, h, q, r = .14) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = q; c.fill(); c.stroke(); };
   c.fillStyle = SOMBRA; c.beginPath(); c.ellipse(.15, .06, .75, .28, 0, 0, 7); c.fill();

@@ -1,9 +1,14 @@
 'use strict';
 // SALA. Reparto como en Pique: el anfitrión tiene el estado y lo difunde; los demás le mandan lo que hacen.
 // Si calla, sigue el siguiente con la última copia (sube term). Aquí no hay pantallas: van en grupo.js.
-const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 10, PROTO = 3;
+const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 10, PROTO = 4;
 const TREGUA = 180; // al empezar, segundos sin poder retar a nadie
-const COLORES = ['#d9482b', '#2f7fd1', '#8a4fc9', '#2e9c5a', '#e0679f', '#e0a21c', '#1f9c9c', '#6b4a35', '#5b6470', '#e8792b'];
+// Los mismos pasteles que El Caballero
+const COLORES = ['#f49189', '#8fb8ee', '#bea0e6', '#98d694', '#f2a5cc', '#f8d872', '#86d3cd', '#c9a27e', '#c6e27a', '#f8ae76'];
+const NOM_COLOR = ['Rojo', 'Azul', 'Morado', 'Verde', 'Rosa', 'Amarillo', 'Turquesa', 'Marrón', 'Lima', 'Naranja'];
+const PIELES = ['#fde0cb', '#f6c5a0', '#e0a677', '#c28658', '#99633f', '#75492f'];
+const PELOS = ['Corto', 'Melena', 'Rizado', 'Coletas']; // mismo orden que arte/explorador.webp
+const GORROS = ['Sin nada', 'Paja', 'Gorra', 'Vaquero', 'Lana', 'Boina', 'Safari', 'Pescador', 'Flores', 'Pañuelo', 'Casco', 'Mago', 'Oso']; // mismo orden que arte/sombreros.webp
 
 const Reglas = {
   az: (a, b) => a + Math.random() * (b - a),
@@ -12,12 +17,17 @@ const Reglas = {
   // st, para el resumen final: cajas, doradas, fusiones, retos lanzados, racha actual y mejor, metros andados
   equipa: j => Object.assign(j, { pz: { piedra1: 1, papel1: 1, tijera1: 1 }, seis: ['piedra1', 'papel1', 'tijera1'], ch: 0, de: 0, enf: 0, ban: {}, st: { caj: 0, oro: 0, fus: 0, ret: 0, rac: 0, top: 0, m: 0 } }),
   jug: (r, id) => r.jug.find(j => j.id === id),
-  entra(r, id, n) {
+  // Aspecto: c camiseta (única en la sala), pi piel, pe peinado, so sombrero. Lo que no valga se queda como estaba.
+  viste(r, j, a) {
+    if (!a || typeof a !== 'object') return; const va = (v, l) => Number.isInteger(v) && v >= 0 && v < l.length;
+    if (va(a.c, COLORES) && !r.jug.some(q => q !== j && q.c === a.c)) j.c = a.c; if (va(a.pi, PIELES)) j.pi = a.pi; if (va(a.pe, PELOS)) j.pe = a.pe; if (va(a.so, GORROS)) j.so = a.so;
+  },
+  entra(r, id, n, a) {
     let j = this.jug(r, id); n = this.nombre(n);
     for (let base = n, k = 2; r.jug.some(q => q.id !== id && q.n.toLowerCase() === n.toLowerCase()); k++) n = `${base.slice(0, 11)} ${k}`;
     if (j) { j.n = n; j.on = true; return j; }
     if (r.jug.length >= MAX_JUG) return null;
-    r.jug.push(j = this.equipa({ id, n, on: true, op: 0, l: 0, ult: null, c: COLORES.findIndex((_, i) => !r.jug.some(q => q.c === i)) }));
+    r.jug.push(j = this.equipa({ id, n, on: true, op: 0, l: 0, ult: null, pi: 1, pe: 0, so: 1, c: COLORES.findIndex((_, i) => !r.jug.some(q => q.c === i)) })); this.viste(r, j, a);
     return j;
   },
   sale(r, id) { for (const d of r.duelos) if ((d.a === id || d.b === id) && this.vivo(d)) d.fase === 'reto' ? this.no(d, 'sale') : this.fin(r, d, d.a === id ? d.b : d.a, 'sale'); r.jug = r.jug.filter(j => j.id !== id); },
@@ -80,6 +90,7 @@ const Reglas = {
     const bien = l => Array.isArray(l) && l.length <= 6 && l.every(p => l.filter(q => q === p).length <= (Object.hasOwn(j.pz, p) ? j.pz[p] : 0));
     if (o.k === 'listo') { j.l = +o.m || 0; return; }
     if (o.k === 'nom') { if (r.fase === 'sala') this.entra(r, j.id, o.n); return; }
+    if (o.k === 'av') { if (r.fase === 'sala') this.viste(r, j, o); return; }
     if (r.fase !== 'juego') return;
     const d = this.de(r, j.id), yo = d && (d.a === j.id ? 0 : 1);
     if (o.k === 'seis') { if (bien(o.seis)) j.seis = [...o.seis]; }
@@ -109,7 +120,7 @@ const Reglas = {
   sano(r) {
     const num = Number.isFinite, pz = p => /^(piedra|papel|tijera)[1-5]$/.test(p), id = t => /^j[a-z0-9]{11}$/.test(t), xy = k => k && num(k.i) && num(k.x) && num(k.y);
     if (!r || !num(r.term) || !num(r.rev) || !num(r.queda) || !num(r.tregua) || !num(r.vz) || !num(r.hecho) || !num(r.cmb) || !num(r.tras) || !['sala', 'juego', 'fin'].includes(r.fase) || !Array.isArray(r.jug) || r.jug.length > MAX_JUG || !Array.isArray(r.cajas) || !r.cajas.every(xy) || !Array.isArray(r.pend) || !Array.isArray(r.duelos) || r.oro && !(xy(r.oro) && num(r.oro.queda))) return false;
-    for (const j of r.jug) { if (!id(j.id) || !COLORES[j.c] || !j.pz || !Object.entries(j.pz).every(([p, n]) => pz(p) && num(n)) || !Array.isArray(j.seis) || !j.seis.every(pz) || !num(j.ch) || !num(j.de) || !num(j.enf) || !num(j.op) || !j.ban || !j.st || !['caj', 'oro', 'fus', 'ret', 'rac', 'top', 'm'].every(k => num(j.st[k])) || j.ult && !pz(j.ult.p)) return false; j.n = this.nombre(j.n); }
+    for (const j of r.jug) { if (!id(j.id) || !COLORES[j.c] || !PIELES[j.pi] || !PELOS[j.pe] || !GORROS[j.so] || !j.pz || !Object.entries(j.pz).every(([p, n]) => pz(p) && num(n)) || !Array.isArray(j.seis) || !j.seis.every(pz) || !num(j.ch) || !num(j.de) || !num(j.enf) || !num(j.op) || !j.ban || !j.st || !['caj', 'oro', 'fus', 'ret', 'rac', 'top', 'm'].every(k => num(j.st[k])) || j.ult && !pz(j.ult.p)) return false; j.n = this.nombre(j.n); }
     for (const d of r.duelos) { if (!num(d.i) || !num(d.t) || !num(d.ronda) || !Array.isArray(d.p) || d.p.length !== 2 || !d.p.every(l => Array.isArray(l) && l.every(x => pz(x?.p)))) return false; d.e ||= [null, null]; }
     return true;
   },
@@ -157,7 +168,7 @@ const Sala = (() => {
   const K = 'maleza.' + (Q.get('yo') || ''), lee = k => { try { return JSON.parse(localStorage.getItem(K + k)); } catch { return null; } }, pon = (k, v) => { try { v == null ? localStorage.removeItem(K + k) : localStorage.setItem(K + k, JSON.stringify(v)); } catch {} };
   const quien = lee('yo') || { id: 'j' + rid(11), s: rid(24) }; pon('yo', quien);
   const red = new Red(), claves = new Map(), visto = new Map();
-  const S = { id: quien.id, clave: '', nombre: lee('nombre') || '', host: false, ok: false, hay: false, hostId: null, sala: null, mapa: null, pos: new Map() };
+  const S = { id: quien.id, clave: '', nombre: lee('nombre') || '', av: { c: 0, pi: 1, pe: 0, so: 1, ...lee('aspecto') }, host: false, ok: false, hay: false, hostId: null, sala: null, mapa: null, pos: new Map() };
   let cb = {}, oido = 0, pidio = 0, intentos = 0, antes = 0, latido = 0, difundido = 0, guardado = 0, sucio = false, cola = [], enviado = 0, num = 0, sitio = null, sitioEn = 0;
   const ahora = () => performance.now(), mio = () => S.sala && Reglas.jug(S.sala, S.id);
   const graba = () => { guardado = ahora(); pon('sala', S.clave ? { clave: S.clave, host: S.host, sala: S.sala, mapa: S.mapa, t: Date.now() } : null); };
@@ -166,13 +177,13 @@ const Sala = (() => {
   const posis = () => S.sala.jug.map(j => S.pos.get(j.id)).filter(Boolean);
   const abre = () => red.connect({ clave: S.clave, clientId: S.id, secret: quien.s, isHost: S.host, onMessage: llega, onStatus: st => { S.hay = st === 'connected'; if (S.hay) S.host ? (difunde(), daMapa()) : pide(); cb.red?.(st); } });
   const miMapa = () => S.mapa ? `${S.mapa.id}:${S.mapa.vz || 0}` : ''; // qué mapa tengo y con qué zonas
-  const pide = () => { pidio = ahora(); red.sendToHost({ type: 'JOIN', v: PROTO, n: S.nombre, m: miMapa() }); };
+  const pide = () => { pidio = ahora(); red.sendToHost({ type: 'JOIN', v: PROTO, n: S.nombre, a: S.av, m: miMapa() }); };
   const daMapa = a => { if (!S.mapa) return; const m = { type: 'MAPA', m: S.mapa }; a ? red.sendToClient(a, m) : red.broadcast(m); };
   function limpia() { claves.clear(); visto.clear(); S.pos.clear(); cola = []; num = 0; oido = pidio = ahora(); intentos = 0; }
 
   function crea(nombre) {
     limpia(); Object.assign(S, { clave: claveNueva(), nombre: Reglas.nombre(nombre), host: true, ok: true, hostId: S.id, sala: Reglas.nueva(), mapa: null });
-    pon('nombre', S.nombre); Reglas.entra(S.sala, S.id, S.nombre); abre(); difunde();
+    pon('nombre', S.nombre); Reglas.entra(S.sala, S.id, S.nombre, S.av); abre(); difunde();
   }
   function entra(nombre, clave, copia) {
     limpia(); Object.assign(S, { clave, nombre: Reglas.nombre(nombre), host: false, ok: false, hostId: null, sala: copia?.sala || null, mapa: copia?.mapa || null });
@@ -200,9 +211,10 @@ const Sala = (() => {
   const ponZonas = (zonas, vz) => { if (S.host && S.mapa && S.sala.fase === 'sala') { S.mapa.zonas = zonas; S.mapa.vz = S.sala.vz = vz; daMapa(); difunde(); } };
   const bot = () => {
     if (!S.host || S.sala.fase !== 'sala') return; const l = BOTS.filter(n => !S.sala.jug.some(j => j.n === n));
-    const j = Reglas.entra(S.sala, 'j' + rid(11), l[Math.random() * l.length | 0] || 'Bot'); if (j) { j.bot = true; difunde(); }
+    const j = Reglas.entra(S.sala, 'j' + rid(11), l[Math.random() * l.length | 0] || 'Bot', { pi: Math.random() * PIELES.length | 0, pe: Math.random() * PELOS.length | 0, so: 1 + Math.random() * (GORROS.length - 1) | 0 }); if (j) { j.bot = true; difunde(); }
   };
   const renombra = n => { n = Reglas.nombre(n); S.nombre = n; pon('nombre', n); haz({ k: 'nom', n }); };
+  const viste = a => { Object.assign(S.av, a); pon('aspecto', S.av); haz({ k: 'av', ...a }); };
   const empieza = () => { if (S.host && Reglas.empieza(S.sala, cb.mundo?.(), posis())) difunde(); };
   const acaba = () => { if (S.host && S.sala.fase === 'juego') { S.sala.queda = 0; Reglas.tic(S.sala, 0); difunde(); } };
   const otra = () => { if (S.host && S.sala.fase === 'fin') { S.sala.fase = 'sala'; difunde(); } };
@@ -221,14 +233,14 @@ const Sala = (() => {
       oido = t; S.hostId = m.from; const dentroEstoy = !!Reglas.jug(r, S.id);
       if (S.ok && !dentroEstoy) { sal(); return cb.fuera?.('El anfitrión te ha sacado de la sala.'); }
       S.sala = r; if (!dentroEstoy) return; S.ok = true;
-      const op = mio().op; cola = cola.filter(q => q.n > op); if (cola.length && t - enviado > 300) manda();
+      const op = mio().op, van = cola.length; cola = cola.filter(q => q.n > op); if (cola.length && (cola.length < van || t - enviado > 300)) manda();
       if (t - guardado > 1000) graba(); return cuenta();
     }
     if (S.host) {
       const j = Reglas.jug(S.sala, m.from), k = claves.get(m.from);
       if (m.type === 'DROPPED') { if (j) visto.set(m.from, t - 6000); return; }
       if (k ? k !== m.s : typeof m.s !== 'string' || m.s.length < 16) return; if (j?.bot) return; claves.set(m.from, m.s); visto.set(m.from, t);
-      if (m.type === 'JOIN') { if (m.v !== PROTO) return red.sendToClient(m.from, { type: 'VIEJA' }); if (!Reglas.entra(S.sala, m.from, m.n)) return red.sendToClient(m.from, { type: 'LLENA' }); difunde(); if (S.mapa && m.m !== miMapa()) daMapa(m.from); return; }
+      if (m.type === 'JOIN') { if (m.v !== PROTO) return red.sendToClient(m.from, { type: 'VIEJA' }); if (!Reglas.entra(S.sala, m.from, m.n, m.a)) return red.sendToClient(m.from, { type: 'LLENA' }); difunde(); if (S.mapa && m.m !== miMapa()) daMapa(m.from); return; }
       if (!j) return; if (!j.on) { j.on = true; sucio = true; }
       if (m.type === 'AQUI') { if (Number.isFinite(m.x) && Number.isFinite(m.y)) S.pos.set(m.from, [m.x, m.y]); }
       else if (m.type === 'OP') sirve(m.from, m.n, m.o);
@@ -278,5 +290,5 @@ const Sala = (() => {
     cb.tic?.();
   }
   const inicia = c => { cb = c; antes = ahora(); setInterval(bucle, 200); };
-  return { S, mio, inicia, crea, entra, vuelve, sal, haz, pone, ponMapa, ponZonas, bot, renombra, empieza, acaba, otra, echa, aqui, ocupada: () => cola.length > 0 };
+  return { S, mio, inicia, crea, entra, vuelve, sal, haz, pone, ponMapa, ponZonas, bot, renombra, viste, empieza, acaba, otra, echa, aqui, ocupada: () => cola.length > 0 };
 })();
