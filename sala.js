@@ -1,12 +1,14 @@
 'use strict';
 // SALA. Reparto como en Pique: el anfitrión tiene el estado y lo difunde; los demás le mandan lo que hacen.
 // Si calla, sigue el siguiente con la última copia (sube term). Aquí no hay pantallas: van en grupo.js.
-const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 10, PROTO = 4;
-const TREGUA = 180; // al empezar, segundos sin poder retar a nadie
+const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 20, PROTO = 5;
+const TREGUA = 180; // al empezar, segundos sin poder retar a nadie. En partidas de menos de 10 minutos, el 30 % del tiempo
 // COLORES: pasteles para las tarjetas de jugador (sala, retar, ranking y final). VIVOS: los mismos, para la camiseta y la chincheta.
-const COLORES = ['#f49189', '#8fb8ee', '#bea0e6', '#98d694', '#f2a5cc', '#f8d872', '#86d3cd', '#c9a27e', '#c6e27a', '#f8ae76'];
-const VIVOS = ['#d9482b', '#2f7fd1', '#8a4fc9', '#2e9c5a', '#e0679f', '#e8b21c', '#1f9c9c', '#7a5238', '#9ccc3a', '#e8792b'];
-const NOM_COLOR = ['Rojo', 'Azul', 'Morado', 'Verde', 'Rosa', 'Amarillo', 'Turquesa', 'Marrón', 'Lima', 'Naranja'];
+const COLORES = ['#f49189', '#8fb8ee', '#bea0e6', '#98d694', '#f2a5cc', '#f8d872', '#86d3cd', '#c9a27e', '#c6e27a', '#f8ae76',
+  '#ffc4b5', '#a9def5', '#9fa3ea', '#b5ecd0', '#ec8fe0', '#cf8a98', '#b9bd7c', '#c3c7cc', '#8d8a96', '#f4efe4'];
+const VIVOS = ['#d9482b', '#2f7fd1', '#8a4fc9', '#2e9c5a', '#e0679f', '#e8b21c', '#1f9c9c', '#7a5238', '#9ccc3a', '#e8792b',
+  '#ff9f87', '#5fc0ef', '#3a3fae', '#6fd6a5', '#c41fae', '#8e1f3b', '#7c8030', '#8a929c', '#34323c', '#f1ece0'];
+const NOM_COLOR = ['Rojo', 'Azul', 'Morado', 'Verde', 'Rosa', 'Amarillo', 'Turquesa', 'Marrón', 'Lima', 'Naranja', 'Salmón', 'Celeste', 'Añil', 'Menta', 'Fucsia', 'Granate', 'Oliva', 'Gris', 'Negro', 'Blanco'];
 const PIELES = ['#fde0cb', '#f6c5a0', '#e0a677', '#c28658', '#99633f', '#75492f'];
 const PELOS = ['Corto', 'Melena', 'Rizado', 'Coletas']; // mismo orden que arte/explorador.webp
 const GORROS = ['Sin nada', 'Paja', 'Gorra', 'Vaquero', 'Lana', 'Boina', 'Safari', 'Pescador', 'Flores', 'Pañuelo', 'Casco', 'Mago', 'Oso']; // mismo orden que arte/sombreros.webp
@@ -37,8 +39,8 @@ const Reglas = {
   empieza(r, mundo, pos) {
     if (!mundo || r.fase !== 'sala') return false;
     r.jug = r.jug.filter(j => j.on); r.jug.forEach(j => this.equipa(j));
-    Object.assign(r, { fase: 'juego', queda: r.dura * 60, tregua: TREGUA, pend: [], oro: null, oroEn: this.az(90, 150), duelos: [], noti: null, hecho: 0, cmb: 0, tras: 0 });
-    r.cajas = mundo.sitios(Math.min(30, Math.max(mundo.cuantas, r.jug.length * 3)), pos).map(p => this.caja(r, p));
+    Object.assign(r, { fase: 'juego', queda: r.dura * 60, tregua: Math.min(TREGUA, r.dura * 18), pend: [], oro: null, oroEn: this.az(90, 150), duelos: [], noti: null, hecho: 0, cmb: 0, tras: 0 });
+    r.cajas = mundo.sitios(Math.min(MAX_JUG * 3, Math.max(mundo.cuantas, r.jug.length * 3)), pos).map(p => this.caja(r, p));
     if (!r.cajas.length) r.pend = [3]; // zonas muy pequeñas: se vuelve a intentar
     return true;
   },
@@ -120,14 +122,14 @@ const Reglas = {
   // Lo que llega de fuera se comprueba antes de usarlo.
   sano(r) {
     const num = Number.isFinite, pz = p => /^(piedra|papel|tijera)[1-5]$/.test(p), id = t => /^j[a-z0-9]{11}$/.test(t), xy = k => k && num(k.i) && num(k.x) && num(k.y);
-    if (!r || !num(r.term) || !num(r.rev) || !num(r.queda) || !num(r.tregua) || !num(r.vz) || !num(r.hecho) || !num(r.cmb) || !num(r.tras) || !['sala', 'juego', 'fin'].includes(r.fase) || !Array.isArray(r.jug) || r.jug.length > MAX_JUG || !Array.isArray(r.cajas) || !r.cajas.every(xy) || !Array.isArray(r.pend) || !Array.isArray(r.duelos) || r.oro && !(xy(r.oro) && num(r.oro.queda))) return false;
+    if (!r || !num(r.term) || !num(r.rev) || !num(r.queda) || !num(r.dura) || !num(r.tregua) || !num(r.vz) || !num(r.hecho) || !num(r.cmb) || !num(r.tras) || !['sala', 'juego', 'fin'].includes(r.fase) || !Array.isArray(r.jug) || r.jug.length > MAX_JUG || !Array.isArray(r.cajas) || !r.cajas.every(xy) || !Array.isArray(r.pend) || !Array.isArray(r.duelos) || r.oro && !(xy(r.oro) && num(r.oro.queda))) return false;
     for (const j of r.jug) { if (!id(j.id) || !COLORES[j.c] || !PIELES[j.pi] || !PELOS[j.pe] || !GORROS[j.so] || !j.pz || !Object.entries(j.pz).every(([p, n]) => pz(p) && num(n)) || !Array.isArray(j.seis) || !j.seis.every(pz) || !num(j.ch) || !num(j.de) || !num(j.enf) || !num(j.op) || !j.ban || !j.st || !['caj', 'oro', 'fus', 'ret', 'rac', 'top', 'm'].every(k => num(j.st[k])) || j.ult && !pz(j.ult.p)) return false; j.n = this.nombre(j.n); }
     for (const d of r.duelos) { if (!num(d.i) || !num(d.t) || !num(d.ronda) || !Array.isArray(d.p) || d.p.length !== 2 || !d.p.every(l => Array.isArray(l) && l.every(x => pz(x?.p)))) return false; d.e ||= [null, null]; }
     return true;
   },
 };
 // Bots: los mueve el anfitrión y juegan con las mismas reglas que una persona (Reglas.opera).
-const BOTS = ['Lucía', 'Marcos', 'Nuria', 'Bruno', 'Vera', 'Hugo', 'Alma', 'Teo', 'Iris', 'Leo'];
+const BOTS = ['Lucía', 'Marcos', 'Nuria', 'Bruno', 'Vera', 'Hugo', 'Alma', 'Teo', 'Iris', 'Leo', 'Carla', 'Dani', 'Emma', 'Gael', 'Julia', 'Lola', 'Mateo', 'Noa', 'Pablo', 'Sara'];
 const Bots = {
   m: new Map(),
   tic(r, dt, mundo, pos) { // pos: Map con el sitio de cada uno. Devuelve si alguno ha hecho algo.
@@ -170,11 +172,11 @@ const Sala = (() => {
   const quien = lee('yo') || { id: 'j' + rid(11), s: rid(24) }; pon('yo', quien);
   const red = new Red(), claves = new Map(), visto = new Map();
   const S = { id: quien.id, clave: '', nombre: lee('nombre') || '', av: { c: 0, pi: 1, pe: 0, so: 1, ...lee('aspecto') }, host: false, ok: false, hay: false, hostId: null, sala: null, mapa: null, pos: new Map() };
-  let cb = {}, oido = 0, pidio = 0, intentos = 0, antes = 0, latido = 0, difundido = 0, guardado = 0, sucio = false, cola = [], enviado = 0, num = 0, sitio = null, sitioEn = 0;
+  let cb = {}, oido = 0, pidio = 0, intentos = 0, antes = 0, latido = 0, difundido = 0, guardado = 0, sucio = false, cola = [], enviado = 0, num = 0, creada = -1e9, sitio = null, sitioEn = 0;
   const ahora = () => performance.now(), mio = () => S.sala && Reglas.jug(S.sala, S.id);
   const graba = () => { guardado = ahora(); pon('sala', S.clave ? { clave: S.clave, host: S.host, sala: S.sala, mapa: S.mapa, t: Date.now() } : null); };
   const cuenta = () => { cb.estado?.(); };
-  const difunde = () => { sucio = false; difundido = ahora(); S.sala.rev++; red.broadcast({ type: 'STATE', v: PROTO, r: Reglas.publica(S.sala) }); graba(); cuenta(); };
+  const difunde = () => { sucio = false; difundido = ahora(); S.sala.rev++; red.broadcast({ type: 'STATE', v: PROTO, r: Reglas.publica(S.sala) }); cuenta(); graba(); }; // primero se pinta: guardar tarda más, por el mapa
   const posis = () => S.sala.jug.map(j => S.pos.get(j.id)).filter(Boolean);
   const abre = () => red.connect({ clave: S.clave, clientId: S.id, secret: quien.s, isHost: S.host, onMessage: llega, onStatus: st => { S.hay = st === 'connected'; if (S.hay) S.host ? (difunde(), daMapa()) : pide(); cb.red?.(st); } });
   const miMapa = () => S.mapa ? `${S.mapa.id}:${S.mapa.vz || 0}` : ''; // qué mapa tengo y con qué zonas
@@ -183,7 +185,7 @@ const Sala = (() => {
   function limpia() { claves.clear(); visto.clear(); S.pos.clear(); cola = []; num = 0; oido = pidio = ahora(); intentos = 0; }
 
   function crea(nombre) {
-    limpia(); Object.assign(S, { clave: claveNueva(), nombre: Reglas.nombre(nombre), host: true, ok: true, hostId: S.id, sala: Reglas.nueva(), mapa: null });
+    limpia(); Object.assign(S, { clave: claveNueva(), nombre: Reglas.nombre(nombre), host: true, ok: true, hostId: S.id, sala: Reglas.nueva(), mapa: null }); creada = ahora();
     pon('nombre', S.nombre); Reglas.entra(S.sala, S.id, S.nombre, S.av); abre(); difunde();
   }
   function entra(nombre, clave, copia) {
@@ -226,6 +228,7 @@ const Sala = (() => {
     if (!m || typeof m !== 'object' || m.from === S.id || !/^j[a-z0-9]{11}$/.test(m.from)) return; const t = ahora();
     if (m.type === 'STATE') {
       const r = m.r; if (m.v !== PROTO) return cb.vieja?.(); if (!Reglas.sano(r)) return;
+      if (S.host && t - creada < 8000 && S.sala.term === 1 && S.sala.jug.every(j => j.bot || j.id === S.id)) { S.clave = claveNueva(); creada = t; abre(); cb.clave?.(); return difunde(); } // ese código ya era de otra sala
       if (S.host) { // dos anfitriones: manda el relevo más reciente
         if (r.term < S.sala.term || r.term === S.sala.term && m.from > S.id) return difunde();
         S.host = false; red.setHostRole(false); pide();

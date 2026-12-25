@@ -46,7 +46,7 @@ async function enciende(m) {
   await new Promise((ok, mal) => { m.q.onload = ok; m.q.onerror = mal; m.q.src = `./?net=local&yo=demo${m.i}`; });
   for (let i = 0; i < 100 && !en(m, 'typeof Sala !== "undefined" && typeof portada === "function"'); i++) await espera(50);
   const d = m.q.contentDocument, s = d.createElement('script'); s.src = 'demo-bot.js'; await new Promise((ok, mal) => { s.onload = ok; s.onerror = mal; d.head.append(s); });
-  const c = d.createElement('style'); c.textContent = '.qr,#lInv{display:none!important}'; d.head.append(c); // aquí no se puede unir nadie de fuera
+  const c = d.createElement('style'); c.textContent = '.qr,#lInv,#lCod{display:none!important}'; d.head.append(c); // aquí no se puede unir nadie de fuera
   if (m.i) en(m, 'Sonido.setMasterMuted(true); Object.defineProperty(navigator, "vibrate", { value: () => {} })');
 }
 for (const [id, js] of [['pCom', 'Prueba.combate()'], ['pGana', 'Prueba.final(true)'], ['pFin', 'Prueba.final()']]) $(id).onclick = () => en(moviles[0], js);

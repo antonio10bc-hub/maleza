@@ -1,7 +1,8 @@
 'use strict';
 // Capa de red: la de Pique (MQTT sobre WSS con servidores públicos), pero con todo cifrado.
-// Por aquí viaja dónde está cada uno: la clave va en el enlace de la sala (tras la #, que no llega a ningún servidor)
-// y los servidores solo ven un nombre de canal derivado de ella y mensajes ilegibles (AES-GCM).
+// Por aquí viaja dónde está cada uno: la clave sale del código de la sala (5 letras y números; en el enlace
+// va tras la #, que no llega a ningún servidor) y los servidores solo ven un nombre de canal derivado de él y mensajes ilegibles (AES-GCM).
+// Un código tan corto se podría adivinar probando: por eso la clave se saca con PBKDF2, que hace lento cada intento.
 
 // El anfitrion esta en los dos a la vez y cada jugador en el que le funcione: asi, si a un movil le
 // falla uno, sigue encontrando su sala. HiveMQ primero: medido desde Espana responde antes.
@@ -10,7 +11,7 @@ const BROKERS = [
   { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
 ];
 
-const TOPIC_PREFIX = 'maleza/v1';
+const TOPIC_PREFIX = 'maleza/v2';
 
 // ?net=local: red entre pestanas del mismo navegador (BroadcastChannel), sin brokers.
 // Sirve para el simulador y las pruebas sin conexion a internet.
@@ -40,10 +41,12 @@ function loadMqtt() {
   return mqttLoading;
 }
 
-const aB64 = b => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const deB64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt());
-const claveNueva = () => aB64(crypto.getRandomValues(new Uint8Array(16)));
-const esClave = t => /^[A-Za-z0-9_-]{22}$/.test(t || '');
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin I, O, 0 ni 1, que se confunden al dictarlo
+const claveNueva = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), x => ABC[x % 32]).join('');
+const esClave = t => /^[A-Z0-9]{5}$/.test(t || '');
+// Lo que se escriba o se pegue, código o enlace entero
+const limpiaClave = t => String(t || '').split('#s=').pop().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+const VUELTAS = 300000;
 
 class Red {
   constructor() {
@@ -91,10 +94,11 @@ class Red {
     Object.assign(this, { secret: secret || null, clientId, isHost, onMessage, onStatus });
     onStatus?.('connecting');
     try {
-      const bruto = deB64(clave), h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('maleza sala ' + clave)));
-      const llave = await crypto.subtle.importKey('raw', bruto, 'AES-GCM', false, ['encrypt', 'decrypt']);
+      const te = new TextEncoder(), base = await crypto.subtle.importKey('raw', te.encode(clave), 'PBKDF2', false, ['deriveBits']);
+      const h = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('maleza sala'), iterations: VUELTAS }, base, 256)); // 16 bytes de clave y 12 de nombre de canal
+      const llave = await crypto.subtle.importKey('raw', h.slice(0, 16), 'AES-GCM', false, ['encrypt', 'decrypt']);
       if (this._attempt !== attempt) return;
-      this._llave = llave; this.roomCode = [...h.slice(0, 12)].map(x => x.toString(16).padStart(2, '0')).join('');
+      this._llave = llave; this.roomCode = [...h.slice(16, 28)].map(x => x.toString(16).padStart(2, '0')).join('');
       this._adios = await this._cifra({ type: 'DROPPED', from: clientId });
       await loadMqtt();
       if (this._attempt !== attempt) return;

@@ -404,5 +404,5 @@ const Sonido = new AudioPlayer({ base: 'audio/', keys: { sfx: 'maleza.sfx', musi
 const suena = (nombre, o) => Sonido._fx(nombre, o);
 const RES = [['music', 'Música', () => Sonido.isMusicOn(), v => Sonido.setMusic(v)], ['sfx', 'Sonidos', () => Sonido.isSfxOn(), v => Sonido.setSfx(v)]];
 // Dos interruptores, música y sonidos, cada uno por su lado
-const mandosSonido = () => `<div class="sonido">${RES.map(([k, t, on]) => `<button data-son="${k}" role="switch" aria-checked="${on()}"><span>${t}</span><i></i></button>`).join('')}</div>`;
+const MANDOS = () => RES.map(([k, t, on]) => `<button data-son="${k}" role="switch" aria-checked="${on()}"><span>${t}</span><i></i></button>`).join(''), mandosSonido = () => `<div class="sonido">${MANDOS()}</div>`;
 const ataSonido = () => document.querySelectorAll('[data-son]').forEach(b => b.onclick = () => { const r = RES.find(x => x[0] === b.dataset.son), v = !r[2](); r[3](v); b.setAttribute('aria-checked', v); Sonido.playToggle(v); });

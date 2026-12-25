@@ -46,19 +46,25 @@ h2{color:var(--soft)}#hojaIn h2,#modal h2{line-height:1.1}
 .papel{border-top:0;background:var(--rayas);box-shadow:0 -6px 0 var(--sh);padding-inline:14px}
 .tarj{border:0;border-radius:3px;background:var(--papel);box-shadow:var(--carta)}.tarj::before{top:-10px;background:rgba(255,226,140,.85)}.opts::before{background:rgba(170,215,240,.9)}
 .tit,.opts>div>span{color:var(--muted)}
-.jugs li{height:40px;border:0;border-radius:3px;box-shadow:1px 2px 0 var(--sh)}.jugs li.yo{outline:3px solid var(--ink)}.jugs em{border-radius:3px;background:#fff9}.jugs li button{font-family:Nunito,sans-serif}
+.jugs ul{gap:6px;margin:5px -6px 0;padding:2px 6px 8px;scrollbar-width:thin;scrollbar-color:var(--e2) transparent;background:linear-gradient(var(--papel) 40%,transparent) top/100% 30px no-repeat local,linear-gradient(transparent,var(--papel) 60%) bottom/100% 30px no-repeat local,radial-gradient(farthest-side at 50% 0,rgba(110,80,40,.35),transparent) top/100% 12px no-repeat scroll,radial-gradient(farthest-side at 50% 100%,rgba(110,80,40,.35),transparent) bottom/100% 12px no-repeat scroll}
+/* Las mismas filas que en Pique */
+.jugs li{position:relative;gap:6px;height:36px;padding:0 4px 0 10px;border:0;border-radius:3px;box-shadow:1px 2px 0 var(--sh);color:#2a1c12}.jugs li.yo{outline:0;cursor:pointer}.jugs li.off{opacity:.45}.jugs em{font-size:11.5px;border-radius:3px;background:#fff9;color:inherit}.jugs .quita{width:30px}
+#lNom i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:1px 2px 0 var(--sh)}#lNom svg{width:14px;stroke:var(--ink)}
+.jugs .nuevo{z-index:2}.nuevo #lNom i{background:var(--gold);animation:lapiz 1.1s ease-in-out infinite}@keyframes lapiz{50%{transform:scale(1.28) rotate(-12deg)}}
+.pista{position:absolute;z-index:3;top:calc(100% + 7px);left:4px;right:4px;padding:5px 8px 6px;border-radius:3px;background:#fff6c9;box-shadow:2px 3px 0 var(--sh);text-align:center;font:400 18px/1 "Gochi Hand",Nunito,sans-serif;color:var(--rojo);animation:brinco 1.1s ease-in-out infinite}.pista::before{content:'';position:absolute;left:26px;top:-7px;border:7px solid transparent;border-top:0;border-bottom-color:#fff6c9}@keyframes brinco{50%{transform:translateY(3px)}}
+@media(prefers-reduced-motion:reduce){.pista,.nuevo #lNom i{animation:none}}.jugs li button{font-family:Nunito,sans-serif}
 .acts .inv,.port .inv{background:var(--olive);color:#213d1c}
 .fichas button{border:0;border-radius:4px;background:var(--warm);box-shadow:1px 2px 0 var(--sh);font-family:Nunito,sans-serif;font-weight:800}.fichas .act{background:var(--gold)}.jugar{background:var(--gold)}
 /* Portada: la marca sobre el mapa y el cuaderno debajo */
 #hoja.port{display:block;padding:0;overflow:hidden}.port #hojaIn{height:100%;max-width:none;padding:0;display:flex;flex-direction:column;align-items:center;overflow-y:auto}
-body:has(#hoja.port:not([hidden])) :is(header,#chips,#joy,nav){visibility:hidden}body:has(#hoja.port:not([hidden])) #credito{z-index:6;bottom:auto;right:68px;top:calc(8px + env(safe-area-inset-top))}
+body:has(#hoja.port:not([hidden])) :is(header,#chips,#joy,nav){visibility:hidden}body:has(#hoja.port:not([hidden])) #credito{z-index:6;bottom:auto;right:122px;top:calc(8px + env(safe-area-inset-top))}
 .port .marca{flex:1 0 auto;min-height:220px;width:100%;display:flex;flex-direction:column;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 20px 26px;text-align:center;background:radial-gradient(closest-side,#3d2b1f55,#0000)}
 .port .logo{font-size:clamp(72px,22vw,130px)!important;line-height:.9;margin:0!important;-webkit-text-stroke:12px var(--soft);paint-order:stroke fill;filter:drop-shadow(0 7px 0 var(--soft))}
 #hojaIn .marca p{margin:26px auto 0;max-width:13em;color:#fff;font:400 25px/1.05 "Gochi Hand",Nunito,sans-serif;-webkit-text-stroke:5px var(--soft);paint-order:stroke fill}
 .port .papel{flex:none;gap:22px;padding-top:26px}.port .papel label{margin:0}.port .papel form>.ok{width:100%;margin-top:14px;min-height:54px;font-size:21px}.port .con{display:flex;gap:12px;align-items:center}.port .con button{flex:none;padding-inline:20px}
 .suelto{align-self:center;min-height:44px;padding:0 14px;background:none;box-shadow:none;color:var(--muted);font:800 16px Nunito,sans-serif;text-decoration:underline}
 #hojaIn #uMal{margin:-8px 0!important;text-align:center;color:var(--rojo);font-size:15px}#uMal:empty{display:none}
-.port .aj{position:absolute;z-index:2;right:max(16px,calc(50% - 224px));top:calc(14px + env(safe-area-inset-top))}
+.arri{display:flex;gap:10px}.port .arri{position:absolute;z-index:2;right:max(16px,calc(50% - 224px));top:calc(14px + env(safe-area-inset-top))}
 /* Tu personaje */
 .yoVe{border-bottom:0;border-radius:3px 3px 0 0;overflow:hidden}.mues button,.gorros button{border-radius:4px;box-shadow:1px 2px 0 var(--sh)}.gorros button{background:var(--warm)}.mues .act,.gorros .act{outline:3px solid var(--ink);outline-offset:2px}#modal h3{color:var(--soft)}
 /* Combate */
@@ -72,5 +78,23 @@ body:has(#hoja.port:not([hidden])) :is(header,#chips,#joy,nav){visibility:hidden
 .dato small{font:400 19px/1.1 "Gochi Hand",Nunito,sans-serif;color:var(--rojo)}.sitio::before{border-radius:3px}
 #final .gente>div{box-shadow:2px 4px 0 var(--sm)}#final .gente>.yo{outline-color:var(--gold)}
 #fPie{border-top:0;background:var(--rayas);box-shadow:0 -6px 0 var(--sm)}#fPie p{color:var(--ink)}
-@media(max-height:640px) and (orientation:portrait){.port .marca{min-height:190px;padding-top:calc(58px + env(safe-area-inset-top));padding-bottom:16px}.port .logo{font-size:58px!important}#hojaIn .marca p{margin-top:16px;font-size:22px}.port .papel{gap:16px;padding-top:18px}.jugs li{height:36px}}
-@media(max-height:480px) and (orientation:landscape){.port #hojaIn{flex-direction:row}.port .marca{width:50%;min-height:100%;flex:1}.port .papel{display:flex;justify-content:safe center;width:50%;height:100%;max-width:none;overflow-y:auto}.port .logo{font-size:64px!important}.port .aj{right:auto;left:14px}}
+@media(max-height:640px) and (orientation:portrait){.port .marca{min-height:190px;padding-top:calc(58px + env(safe-area-inset-top));padding-bottom:16px}.port .logo{font-size:58px!important}#hojaIn .marca p{margin-top:16px;font-size:22px}.port .papel{gap:16px;padding-top:18px}.jugs ul{gap:4px}.jugs li{height:32px}}
+@media(max-height:480px) and (orientation:landscape){.port #hojaIn{flex-direction:row}.port .marca{width:50%;min-height:100%;flex:1}.port .papel{display:flex;justify-content:safe center;width:50%;height:100%;max-width:none;overflow-y:auto}.port .logo{font-size:64px!important}.port .arri{right:auto;left:14px}}
+/* Arriba en la sala: el código a la izquierda; información y ajustes a la derecha */
+.lobTop h2{font-size:min(42px,11vw)}#lCod{flex:none;height:44px;min-height:44px;padding:4px 10px;text-align:left;line-height:1}#lCod small{display:block;margin-bottom:2px;font:800 11px/1 Nunito,sans-serif;color:var(--muted)}#lCod b{font:700 21px/1 Fredoka,sans-serif;letter-spacing:.06em;color:var(--soft)}
+@media(max-width:350px){.lobTop h2{display:none}}
+.codigo{font:700 24px Fredoka,sans-serif;letter-spacing:.12em}.qr .inv{background:var(--olive);color:#213d1c}
+/* Lo que se puede cambiar lleva el lápiz */
+.conLapiz{position:relative;display:block;flex:1;min-width:0}.conLapiz input{padding-right:34px}#modal .conLapiz input{padding-inline:34px}.conLapiz svg{position:absolute;right:6px;top:50%;width:20px;height:20px;translate:0 -50%;fill:none;stroke:var(--muted);stroke-width:2.4;stroke-linejoin:round;pointer-events:none}
+.fichas button:has(svg){display:flex;align-items:center;justify-content:center;gap:5px}.fichas button span{min-width:0;overflow:hidden;text-overflow:ellipsis}.fichas svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round}
+#lMin{flex-grow:1.3}.qr{margin-bottom:12px}
+#nMin{appearance:textfield;-moz-appearance:textfield}#nMin::-webkit-inner-spin-button{display:none}#minMal{margin:8px 0!important;min-height:1.4em;color:var(--rojo)}
+/* Ajustes: salir, como en Pique */
+.aju a{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:6px 14px;border-radius:3px;background:#23756b;box-shadow:1px 2px 0 var(--sh);color:#fff;text-decoration:none}.aju a[data-si]{background:#b9542f}.aju img{border-radius:8px}#hojaIn .cod{display:flex;justify-content:space-between;align-items:center;margin:0;color:var(--muted)}.cod b{font:700 24px/1 Fredoka,sans-serif;letter-spacing:.08em;color:var(--soft)}
+/* Ayuda «i»: la de Pique */
+#modal>.ayuda{max-width:min(370px,calc((100dvh - 212px)*.75 + 28px));min-width:min(270px,100%);padding:14px}.pasos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}.pasos::-webkit-scrollbar{display:none}
+.pasos figure{flex:0 0 100%;margin:0;scroll-snap-align:center;scroll-snap-stop:always}.foto{position:relative;aspect-ratio:3/4;overflow:hidden;border-radius:3px;background:var(--e1)}.foto img{display:block;width:100%;height:100%;object-fit:cover}
+.pasos figcaption{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding-top:8px;font:700 23px/1.1 Fredoka,sans-serif;color:var(--soft)}.pasos figcaption b{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--rojo);color:#fff;font-size:19px}
+.puntos{display:flex;justify-content:center;gap:7px;margin:4px 0 12px}.puntos i{width:9px;height:9px;border-radius:50%;background:var(--e2)}.puntos .on{background:var(--rojo)}.ayuda .ok{font-size:21px}#ayX{position:absolute;z-index:3;top:-8px;right:-6px;width:44px;min-height:44px;padding:0}
+.dedo{position:absolute;width:54px;height:54px;margin:-27px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.35);box-shadow:0 0 0 3px var(--ink);animation:dedo 1.2s ease-in-out infinite}@keyframes dedo{50%{transform:scale(.66);background:rgba(255,255,255,.75)}}@media(prefers-reduced-motion:reduce){.dedo{animation:none}}
+@media(max-height:480px) and (orientation:landscape){#modal>.ayuda{max-width:520px}.pasos figure{display:flex;align-items:center;gap:18px}.foto{flex:none;height:calc(100dvh - 158px)}.pasos figcaption{flex:1;justify-content:flex-start;padding:0}}

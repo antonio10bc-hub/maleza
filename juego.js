@@ -325,7 +325,11 @@ $('eReset').onclick = replanta;
 $('eLim').onclick = () => { marcando = !marcando; $('eLim').classList.toggle('ok', marcando); if (marcando) avisa('Rodea tu terreno con el dedo. Toca sin arrastrar para quitar los límites.', 0); else pistaEdit(); };
 $('eListo').onclick = () => verVista('mapa');
 $('bAjustes').onclick = () => enSala() ? hojaSala() : ajustes(cierra);
-function ajustes(volver) { abre(`<h2>Ajustes</h2>${mandosSonido()}<div class="pie"><button class="ok" id="ajNo">Volver</button></div>`); ataSonido(); $('ajNo').onclick = volver; }
+function ajustes(volver) { // en la sala lleva también su código y la salida, como en Pique
+  abre(`<h2>Ajustes</h2><div class="sonido aju">${enSala() ? `<p class="cod">Sala <b>${Sala.S.clave}</b></p>` : ''}${MANDOS()}${enSala() ? '<button id="ajSal">Salir de la sala</button>' : ''}<a id="ajSobre" href="https://sobremesa10bc.vercel.app/"><span>Volver a Sobremesa</span><img src="img/sobremesa.png" alt="" width="34" height="34"></a></div><div class="pie"><button id="ajNo">Cerrar</button></div>`);
+  ataSonido(); $('ajNo').onclick = volver; seguro('ajSal', salir);
+  const l = $('ajSobre'); l.onclick = e => { if (l.dataset.si) return; e.preventDefault(); l.dataset.si = 1; l.firstElementChild.textContent = '¿Salir? Toca otra vez'; setTimeout(() => { delete l.dataset.si; l.firstElementChild.textContent = 'Volver a Sobremesa'; }, 3500); };
+}
 $('bModo').onclick = () => modo === 'gps' ? ponCasa() : ponGPS();
 $('cNo').onclick = () => D.origen ? verVista('mapa') : ponCasa();
 $('cSi').onclick = fijaCal;
@@ -412,10 +416,11 @@ async function usaMapa(id, suyo) { // suyo: el mapa de una sala, que no es de es
   if (modo === 'gps' && !D.origen && !(D === G && G.oculto)) calibra();
 }
 const LAPIZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/></svg>', CUBO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+const conLapiz = campo => `<span class="conLapiz">${campo}${LAPIZ}</span>`; // lo que se puede cambiar lleva siempre el lápiz
 function listaMapas(que, cual) { // que: «nombre» o «borrar» sobre el mapa «cual»
   const todos = [...G.mapas.map(m => [m.id, m.nombre, `${m.r} m de radio`]), ...(G.oculto ? [] : [[0, G.nombre || 'Mi parcela', 'Dibujado a mano']])], hay = todos.some(([id]) => id === G.actual);
   const fila = ([id, n, d]) => id !== cual ? `<div class="mapa"><button data-m="${id}" class="fila ${id === G.actual ? 'act' : ''}"><b>${esc(n)}</b><small>${d}${id === G.actual ? ' · en uso' : ''}</small></button><button data-n="${id}" aria-label="Cambiar el nombre de ${esc(n)}">${LAPIZ}</button><button data-b="${id}" aria-label="Borrar ${esc(n)}">${CUBO}</button></div>`
-    : que === 'nombre' ? `<form class="mapa" id="fNom"><input id="nNom" maxlength="30" autocomplete="off" aria-label="Nombre del mapa" value="${esc(n)}"><button class="ok">Guardar</button></form>`
+    : que === 'nombre' ? `<form class="mapa" id="fNom">${conLapiz(`<input id="nNom" maxlength="30" autocomplete="off" aria-label="Nombre del mapa" value="${esc(n)}">`)}<button class="ok">Guardar</button></form>`
     : `<div class="mapa borra"><b>¿Borrar «${esc(n)}»?</b><button id="siB">Borrar</button><button id="noB">No</button></div>`;
   abre(`<h2>¿Dónde jugamos?</h2><p>Crea un mapa del sitio en el que estás, pintado sobre su foto aérea y con cajas repartidas.</p><div class="pie"><button class="ok" id="crear">Crear mapa</button>${todos.map(fila).join('')}${hay ? '<button id="zEdita">Zonas donde salen cajas</button><button id="edita">Editar las cajas una a una</button><button id="vuelve">Volver al mapa</button>' : ''}<button id="aInicio">Ir al inicio</button></div>`);
   const cada = (a, f) => $('hojaIn').querySelectorAll(`[data-${a}]`).forEach(b => b.onclick = () => f(+b.dataset[a]));
@@ -434,7 +439,7 @@ function creaMapa(fin) { // fin: a dónde volver si se crea para una sala
     <div class="pie"><button class="ok" id="cmGps">Usar mi ubicación</button><label>Coordenadas<input id="cmCoord" inputmode="text" autocomplete="off" placeholder="40.4170, -3.6830"></label></div>
     <div id="cmPrev" hidden><div id="cmFoto"><img alt="Foto aérea de la zona"><i></i></div><small>Toca la foto para mover el centro.</small>
     <label>Radio: <span id="cmR">100 m</span><input id="cmRadio" type="range" min="30" max="250" step="10" value="100"></label>
-    <label>Nombre<input id="cmNombre" maxlength="30" autocomplete="off" value="Mapa ${G.mapas.length + 1}"></label><button class="ok" id="cmSi">Crear</button></div>
+    <label>Nombre${conLapiz(`<input id="cmNombre" maxlength="30" autocomplete="off" value="Mapa ${G.mapas.length + 1}">`)}</label><button class="ok" id="cmSi">Crear</button></div>
     <p class="nota">La zona se pide al IGN y a OpenFreeMap, que verán qué área consultas. El mapa se guarda solo en este móvil.</p><div class="pie"><button id="cmNo">Volver</button></div>`);
   const di = t => { if ($('cmTxt')) $('cmTxt').textContent = t; };
   const aro = () => { const i = $('cmFoto').querySelector('i'); i.style.width = i.style.height = r / VISTA * 100 + '%'; $('cmR').textContent = r + ' m'; };

@@ -17,13 +17,13 @@ Tinta marrón oscura (`TINTA`), luz desde arriba a la izquierda, tres tonos por 
 
 ## Ritmo
 
-Pensado para partidas de hasta una hora. En `juego.js`: `VUELVE` (segundos hasta que sale otra caja) y `ORO_CADA` (segundos entre cajas doradas). En `mapas.js`: `cuantas` (cajas por mapa).
+Pensado para partidas de hasta una hora, aunque el anfitrión puede poner los minutos que quiera. En `juego.js`: `VUELVE` (segundos hasta que sale otra caja) y `ORO_CADA` (segundos entre cajas doradas). En `mapas.js`: `cuantas` (cajas por mapa).
 
 Tres piezas iguales de la reserva se fusionan en una del nivel siguiente (`fusiona`). Colores por nivel: gris, azul, morado, amarillo y rojo (`TONOS` en `piezas.js` y `.nv` en `style.css`).
 
 ## Jugar en grupo
 
-Hasta 10 móviles en una sala. Se entra con el QR o el enlace, que lleva la clave tras la `#`.
+Hasta 20 móviles en una sala. Se entra con el QR, el enlace o el código de 5 letras y números. La clave del cifrado sale de ese código (PBKDF2, en `red.js`): es cómoda de dictar, pero mucho más débil que una clave larga.
 - `red.js`: la red de Pique (MQTT, servidores públicos gratuitos) con todo cifrado (AES-GCM): por ahí viajan posiciones. No quitar el cifrado.
 - `sala.js`: reglas (`Reglas`, sin pantalla ni red) y sala (`Sala`): el anfitrión tiene el estado y lo difunde; si calla unos 9 s, sigue otro. Las acciones van numeradas y se repiten hasta que constan. Tiempos arriba: `ENFRIA`, `REVANCHA`, `T_RETO`, `T_TURNO`.
 - `grupo.js`: portada, vestíbulo, los demás en el mapa, retos y ranking.
@@ -34,7 +34,8 @@ Hasta 10 móviles en una sala. Se entra con el QR o el enlace, que lleva la clav
 - `demo.html` + `demo-bot.js`: varios móviles en una página, el tuyo y los de los bots, sin servidores. No toca la partida guardada (`DEMO` en `juego.js`).
 - Sala: misma composición que la de Pique (`vestibulo()` en `grupo.js`). Los bots los mueve el anfitrión (`Bots` en `sala.js`) con las mismas reglas que una persona.
 - Zonas: el anfitrión dibuja dónde salen las cajas (`zonas()` en `juego.js`, `m.zonas`). Solo se ven al dibujarlas, nunca en partida. `vz` marca la versión, para que lleguen a los demás.
-- No se puede retar hasta pasados 3 minutos (`TREGUA` en `sala.js`).
+- No se puede retar hasta pasados 3 minutos (`TREGUA` en `sala.js`), o el 30 % de la partida si dura menos de 10.
+- `ayuda.js`: el botón «i», como el de Pique, con capturas reales en `img/ayuda/`.
 - Demo: `demo.html` (varios móviles) y `demo.html?solo` (solo el tuyo, contra bots). Sus botones de arriba ganan un combate, ganan la partida o la terminan al momento; están en `Prueba`, en `demo-bot.js`, y no salen en el juego normal.
 - Audio: `sonido.js` es el motor de Cubilete; la música y los efectos se componen en `tools/audio/` y se generan con `node tools/audio/render.mjs` (solo macOS), que escribe `audio/` y `sonido-datos.js`. Música y sonidos se apagan por separado en Ajustes.
 - Arte: `arte.js` pinta los dibujos y monta cada personaje por capas: cuerpo con peinado (`explorador.webp`), sombrero (`sombreros.webp`) y máscaras (`-m`) para teñir la camiseta y la piel. Todo sale de `arte/lamina-gemini.jpg`, `arte/lamina-gemini-personajes.jpg` y `arte/lamina-gemini-sombreros.jpg`; `tools/arte/recorta.js` los recorta, los amplía y genera los `.webp` y `arte-datos.js`. Las láminas que se le dieron a Gemini son `arte/lamina-iconos.png`, `arte/lamina-personajes.png` y `arte/lamina-sombreros.png`, con sus `arte/instrucciones-gemini*.md`.

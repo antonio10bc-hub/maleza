@@ -4,7 +4,7 @@
 const S = Sala.S, MEDALLA = Arte.img('medalla');
 let faseVista = null, cargado = 0, creando = false, oroVisto = 0, notiVista = 0, cajaVista = null, dv = null, noVisto = 0, retoVisto = 0, pulsado = false, htmlDe = '', salaRed = '', avisado = 0;
 const vistos = new Map(); // dónde se está dibujando a cada uno
-addEventListener('pointerdown', () => pulsado = true, true); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => pulsado = false, 60), true);
+addEventListener('pointerdown', () => pulsado = true, true); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => pulsado = false, 60), true); addEventListener('click', () => pulsado = false, true); // al soltar ya se puede repintar: lo que haga el botón se ve al momento
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 const enlace = () => `${location.origin}${location.pathname}#s=${S.clave}`;
 const puesto = l => [...l].sort((a, b) => b.ch - a.ch || a.de - b.de || a.n.localeCompare(b.n));
@@ -24,18 +24,18 @@ const seguro = (id, f) => { const b = $(id); if (b) b.onclick = () => { if (b.da
 
 /* ---------- Entrar ---------- */
 function portada() {
-  abre(`<button id="pAj" class="ico aj" aria-label="Ajustes">${$('bAjustes').innerHTML}</button><div class="marca"><h2 class="logo">Maleza</h2><p>Busca cajas andando y rétate con los demás.</p></div>
-    <div class="papel"><form class="tarj" id="fCrea"><label>Escribe tu nombre<input id="uNom" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Explorador" value="${esc(S.nombre)}"></label><button class="ok">Crear sala</button></form>
-    <form class="tarj" id="fUne"><label for="uEnl">¿Te han pasado un enlace?</label><div class="con"><input id="uEnl" autocomplete="off" inputmode="url" placeholder="Pégalo aquí"><button class="inv">Entrar</button></div></form>
+  abre(`<div class="arri"><button id="pInfo" class="ico" aria-label="Cómo se juega">${I_INFO}</button><button id="pAj" class="ico aj" aria-label="Ajustes">${$('bAjustes').innerHTML}</button></div><div class="marca"><h2 class="logo">Maleza</h2><p>Busca cajas andando y rétate con los demás.</p></div>
+    <div class="papel"><form class="tarj" id="fCrea"><label>Escribe tu nombre${conLapiz(`<input id="uNom" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Explorador" value="${esc(S.nombre)}">`)}</label><button class="ok">Crear sala</button></form>
+    <form class="tarj" id="fUne"><label for="uEnl">¿Te han pasado un código?</label><div class="con"><input id="uEnl" class="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button class="inv">Entrar</button></div></form>
     <p class="nota" id="uMal" role="alert"></p><button class="suelto" id="pSolo">Prefiero jugar solo</button></div>`); $('hoja').className = 'port';
   const con = f => e => { e.preventDefault(); const n = $('uNom').value.trim(), mal = n ? f(n) : 'Escribe tu nombre.'; if (mal) { $('uMal').textContent = mal; $(n ? 'uEnl' : 'uNom').focus(); } };
-  $('pAj').onclick = () => ajustes(portada);
+  $('pAj').onclick = () => ajustes(portada); $('pInfo').onclick = ayuda; $('uEnl').oninput = e => { e.target.value = limpiaClave(e.target.value); };
   $('pSolo').onclick = () => { cierra(); if (!G.piezas) inicio(); else if (!G.mapas.length) listaMapas(); };
   $('fCrea').onsubmit = con(n => { Sala.crea(n); alEntrar(); const m = G.mapas.find(m => m.id === G.actual) || G.mapas[0]; if (m) Sala.ponMapa(m); });
-  $('fUne').onsubmit = con(n => { const k = $('uEnl').value.trim().split('#s=').pop(); if (!esClave(k)) return 'Ese enlace no es de una sala.'; Sala.entra(n, k); alEntrar(); });
+  $('fUne').onsubmit = con(n => { const k = limpiaClave($('uEnl').value); if (!esClave(k)) return 'El código tiene 5 letras o números.'; Sala.entra(n, k); alEntrar(); });
 }
 function pideNombre(tit, extra, boton, f) {
-  abre(`<h2>${tit}</h2><form id="fN">${extra}<label>Tu nombre<input id="uNom" maxlength="14" autocomplete="nickname" value="${esc(S.nombre)}"></label><p class="nota" id="uMal" role="alert"></p><div class="pie"><button class="ok">${boton}</button><button type="button" id="uNo">Volver</button></div></form>`);
+  abre(`<h2>${tit}</h2><form id="fN">${extra}<label>Tu nombre${conLapiz(`<input id="uNom" maxlength="14" autocomplete="nickname" value="${esc(S.nombre)}">`)}</label><p class="nota" id="uMal" role="alert"></p><div class="pie"><button class="ok">${boton}</button><button type="button" id="uNo">Volver</button></div></form>`);
   $('uNo').onclick = () => { quitaHash(); portada(); };
   $('fN').onsubmit = e => { e.preventDefault(); const n = $('uNom').value.trim(), mal = n ? f(n) : 'Escribe tu nombre.'; if (mal) $('uMal').textContent = mal; };
 }
@@ -82,7 +82,7 @@ function estado() {
   if (r.noti && r.noti.n !== notiVista) { notiVista = r.noti.n; if (faseVista === 'juego' && !r.noti.id.includes(S.id)) avisa(r.noti.t, 4500); }
   if (r.fase !== faseVista) {
     const antes = faseVista; faseVista = r.fase; creando = false; cierraModal();
-    if (r.fase === 'juego') { cierra(); entero = false; tregua = r.tregua > 0; pos = 0; cajaVista = y.ult?.n ?? 0; avisado = 0; r.mando ? ponCasa() : ponGPS(); if (antes === 'sala') { avisa('¡A por las cajas! En 3 minutos se podrá retar.', 5000); suena('empieza'); navigator.vibrate?.(200); } }
+    if (r.fase === 'juego') { cierra(); entero = false; tregua = r.tregua > 0; pos = 0; cajaVista = y.ult?.n ?? 0; avisado = 0; r.mando ? ponCasa() : ponGPS(); if (antes === 'sala') { avisa(`¡A por las cajas! Se podrá retar en ${mmss(r.tregua)}.`, 5000); suena('empieza'); navigator.vibrate?.(200); } }
     if (r.fase === 'fin') { if (dv) { dv.gana = false; cierraDuelo(); } cierra(); Final.empieza(r); } else Final.para(); // corta lo que hubiera: el final es para todos a la vez
   }
   if (r.fase === 'juego' && y.ult && y.ult.n !== cajaVista) { cajaVista = y.ult.n; if ($('combate').hidden) abreCaja(y.ult); }
@@ -100,7 +100,7 @@ function tic() {
   const juega = r.fase === 'juego';
   if (juega && cargado === r.mapa && !lejos && (modo === 'casa' || !primera)) Sala.aqui(...yo);
   const t = juega ? mmss(r.queda) : 'Maleza'; if ($('titulo').textContent !== t) $('titulo').textContent = t;
-  for (const m of [300, 60]) if (juega && r.queda <= m && r.queda > m - 3 && avisado !== m) { avisado = m; avisa(m === 300 ? 'Quedan 5 minutos.' : '¡Último minuto!', 4000); suena('aviso'); }
+  for (const m of [300, 60]) if (juega && r.hecho > 5 && r.queda <= m && r.queda > m - 3 && avisado !== m) { avisado = m; avisa(m === 300 ? 'Quedan 5 minutos.' : '¡Último minuto!', 4000); suena('aviso'); }
   const k = juega && cargado === r.mapa && libre() && !lejos && I.piezas && (modo === 'casa' || !primera) && encima(yo), no = k && k !== oro && y.enf > 0;
   if (no && $('espera').hidden) { navigator.vibrate?.(40); suena('espera'); } $('espera').hidden = !no;
   if (no) { const n = Math.ceil(y.enf); $('espera').firstElementChild.textContent = n + ' s'; $('espera').querySelector('p').textContent = `No puedes coger otra caja en ${n} segundo${n === 1 ? '' : 's'}`; } else if (k) pideCaja(k); // ya se puede y sigues encima
@@ -147,10 +147,9 @@ function qr() {
   if (typeof qrcode === 'undefined') { if (!qr.pide) { qr.pide = true; const s = document.createElement('script'); s.src = 'vendor/qrcode-2.0.4.js'; s.onerror = () => { qr.pide = false; s.remove(); }; document.head.append(s); } return ''; }
   const q = qrcode(0, 'M'); q.addData(enlace()); q.make(); qrDe = S.clave; return qrSvg = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
 }
-const invita = () => `<div class="qr">${qr()}<small class="centro">Que lo escaneen con la cámara. Quien tenga el enlace entra y ve dónde estáis: pásalo solo a quien juegue.</small><button id="comparte">Compartir enlace</button></div>`;
+const invita = () => `<div class="qr">${qr()}<small class="centro">Que lo escaneen con la cámara o escriban el código <b>${S.clave}</b>. Quien lo tenga entra y ve dónde estáis: pásalo solo a quien juegue.</small><button id="comparte" class="inv">Copiar enlace</button></div>`;
 async function comparte() {
-  try { if (navigator.share) return await navigator.share({ title: 'Maleza', text: 'Únete a mi partida de Maleza', url: enlace() }); } catch (e) { if (e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(enlace()); $('comparte').textContent = 'Enlace copiado'; } catch { $('comparte').textContent = 'No he podido copiarlo'; }
+  try { await navigator.clipboard.writeText(enlace()); $('comparte').textContent = 'Enlace copiado'; suena('select'); } catch { $('comparte').textContent = 'No he podido copiarlo'; }
 }
 // Cada persona, su tarjeta entera de su color
 const gente = (r, f) => `<div class="gente">${f.map(j => `<div class="${j.id === S.id ? 'yo' : ''} ${j.on ? '' : 'off'}" style="${tinte(j)}">${j.h || ''}</div>`).join('')}</div>`;
@@ -158,7 +157,7 @@ const conBoton = j => S.host && j.id !== S.id ? `<button data-echa="${j.id}" ari
 // Sacar a alguien siempre pide confirmarlo en una ventana aparte, también si es un bot
 const ataEcha = () => alTocar('echa', id => {
   const j = Reglas.jug(S.sala, id); if (!j) return;
-  modal(`<div role="alertdialog" aria-labelledby="mTit"><div class="cuerpo"><h2 id="mTit">¿Sacar a ${esc(j.n)}?</h2><p>${S.sala.fase === 'juego' ? 'Perderá sus piezas y sus chapas.' : j.bot ? 'Podrás añadir otro bot después.' : 'Tendrá que volver a entrar con el enlace.'}</p><div class="pie"><button class="ok" id="mNo">No, que se quede</button><button class="peligro" id="mSi">Sí, sacar</button></div></div></div>`);
+  modal(`<div role="alertdialog" aria-labelledby="mTit"><div class="cuerpo"><h2 id="mTit">¿Sacar a ${esc(j.n)}?</h2><p>${S.sala.fase === 'juego' ? 'Perderá sus piezas y sus chapas.' : j.bot ? 'Podrás añadir otro bot después.' : 'Tendrá que volver a entrar con el código.'}</p><div class="pie"><button class="ok" id="mNo">No, que se quede</button><button class="peligro" id="mSi">Sí, sacar</button></div></div></div>`);
   $('mNo').onclick = cierraModal; $('mSi').onclick = () => { cierraModal(); Sala.echa(id); };
 });
 const modal = h => { $('modal').innerHTML = h; $('modal').hidden = false; }, cierraModal = () => { $('modal').hidden = true; $('modal').innerHTML = ''; perso = null; };
@@ -166,34 +165,40 @@ $('modal').onclick = e => { if (e.target === $('modal')) perso ? perso.cierra() 
 
 // Misma composición que la sala de Pique: arriba la marca; una tarjeta de jugadores que ocupa lo que sobra, con «Invitar» y «Añadir bot»;
 // otra con las opciones, y el botón de jugar siempre a la vista. Solo se desplaza la lista.
-const I_SALIR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5"/><path d="M10 12h10M16 7.5l4.5 4.5-4.5 4.5"/></svg>';
+const I_INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v7"/><path d="M12 5.8v.1" stroke-width="3.8"/></svg>';
+let yoVisto = false; try { yoVisto = !!localStorage.getItem('maleza.personaje'); } catch {} // hasta que abre su personaje, su fila le invita a tocarla
 let perso = null, cuantos = 0, marcaZonas = null;
 const vuelveSala = () => { creando = false; vestibulo(); };
 function vestibulo() {
   const r = S.sala, h = S.host, an = Reglas.jug(r, S.hostId), op = (k, l) => `<div class="fichas">${l.map(([v, t]) => `<button data-${k}="${v}" class="${r[k] === v ? 'act' : ''}" ${h ? '' : 'disabled'}>${t}</button>`).join('')}</div>`;
-  const falta = !r.mapa ? 'Elige un mapa' : cargado !== r.mapa ? 'Preparando el mapa…' : '', sin = r.jug.filter(j => !j.bot && j.on && j.l !== r.mapa).length, nz = S.mapa?.zonas?.length || 0; qr();
-  const marca = j => j.id === S.hostId ? 'Anfitrión' : j.bot ? 'Bot' : !j.on ? 'Sin red' : r.mapa && j.l !== r.mapa ? 'Cargando' : 'Listo';
-  const fila = j => `<li class="${j.id === S.id ? 'yo' : ''} ${j.on ? '' : 'off'}" style="${tinte(j)}">${j.id === S.id ? `<button id="lNom" aria-label="Tu personaje, ${esc(j.n)}"><span>${esc(j.n)}</span>${LAPIZ}</button>` : `<span>${esc(j.n)}</span>`}<em>${marca(j)}</em>${h && j.id !== S.id ? `<button class="quita" data-echa="${j.id}" aria-label="Sacar a ${esc(j.n)}">✕</button>` : ''}</li>`;
-  hoja('vestibulo', `<div class="lobTop"><button id="vSal" class="ico" aria-label="Salir de la sala">${I_SALIR}</button><h2>Maleza</h2><button id="lAj" class="ico aj" aria-label="Ajustes">${$('bAjustes').innerHTML}</button></div>
+  const falta = !r.mapa ? 'Elige un mapa' : cargado !== r.mapa ? 'Preparando el mapa…' : '', sin = r.jug.filter(j => !j.bot && j.on && j.l !== r.mapa).length, nz = S.mapa?.zonas?.length || 0, otro = ![15, 30].includes(r.dura); qr();
+  const marca = j => j.id === S.hostId ? 'Anfitrión' : j.bot ? 'Bot' : !j.on ? 'Sin red' : r.mapa && j.l !== r.mapa ? 'Cargando' : '';
+  const fila = j => `<li class="${j.id === S.id ? 'yo' : ''} ${j.on ? '' : 'off'} ${j.id === S.id && !yoVisto ? 'nuevo' : ''}" style="${tinte(j)}">${j.id === S.id ? `<button id="lNom" aria-label="Cambiar tu personaje, ${esc(j.n)}"><span>${esc(j.n)}</span><i>${LAPIZ}</i></button>${yoVisto ? '' : '<b class="pista" aria-hidden="true">¡Toca y cambia tu personaje!</b>'}` : `<span>${esc(j.n)}</span>`}${marca(j) ? `<em>${marca(j)}</em>` : ''}${h && j.id !== S.id ? `<button class="quita" data-echa="${j.id}" aria-label="Sacar a ${esc(j.n)}">✕</button>` : ''}</li>`;
+  hoja('vestibulo', `<div class="lobTop"><button id="lCod" aria-label="Código de la sala: toca para invitar"><small>Código</small><b>${S.clave}</b></button><h2>Maleza</h2><div class="arri"><button id="lInfo" class="ico" aria-label="Cómo se juega">${I_INFO}</button><button id="lAj" class="ico aj" aria-label="Ajustes">${$('bAjustes').innerHTML}</button></div></div>
     <div class="papel"><div class="tarj jugs"><div class="tit"><span>Jugadores</span><span>${r.jug.length} de ${MAX_JUG}</span></div><ul class="rueda">${r.jug.map(fila).join('')}</ul>
       <div class="acts"><button id="lInv" class="inv">Invitar</button>${h ? `<button id="lBot" ${r.jug.length >= MAX_JUG ? 'disabled' : ''}>Añadir bot</button>` : ''}</div></div>
-    <div class="tarj opts"><div><span>Mapa</span><div class="fichas">${h ? `<button id="lMapa" class="${r.mapa ? 'act' : 'falta'}">${r.mapa ? esc(S.mapa?.nombre) : 'Elegir mapa'}</button>${r.mapa ? `<button id="lZon" ${cargado === r.mapa ? '' : 'disabled'}>${nz ? `${nz} zona${nz > 1 ? 's' : ''}` : 'Zonas'}</button>` : ''}` : `<button disabled class="${r.mapa ? 'act' : ''}">${S.mapa ? esc(S.mapa.nombre) : 'Sin elegir'}</button>`}</div></div>
-      <div><span>Tiempo</span>${op('dura', [[15, '15 min'], [30, '30 min'], [60, '1 hora']])}</div><div><span>Moverse</span>${op('mando', [[false, 'Andando'], [true, 'Con mando']])}</div></div>
+    <div class="tarj opts"><div><span>Mapa</span><div class="fichas">${h ? `<button id="lMapa" class="${r.mapa ? 'act' : 'falta'}"><span>${r.mapa ? esc(S.mapa?.nombre) : 'Elegir mapa'}</span>${LAPIZ}</button>${r.mapa ? `<button id="lZon" ${cargado === r.mapa ? '' : 'disabled'}><span>${nz ? `${nz} zona${nz > 1 ? 's' : ''}` : 'Zonas'}</span>${LAPIZ}</button>` : ''}` : `<button disabled class="${r.mapa ? 'act' : ''}">${S.mapa ? esc(S.mapa.nombre) : 'Sin elegir'}</button>`}</div></div>
+      <div><span>Tiempo</span><div class="fichas">${[15, 30].map(v => `<button data-dura="${v}" class="${r.dura === v ? 'act' : ''}" ${h ? '' : 'disabled'}>${v} min</button>`).join('')}<button id="lMin" class="${otro ? 'act' : ''}" ${h ? '' : 'disabled'} aria-label="Elegir los minutos"><span>${otro ? r.dura + ' min' : 'Otro'}</span>${h ? LAPIZ : ''}</button></div></div><div><span>Moverse</span>${op('mando', [[false, 'Andando (GPS)'], [true, 'Con mando']])}</div></div>
     <button class="jugar" id="vYa" ${!h || falta ? 'disabled' : ''}>${!h ? `Espera a ${esc(an?.n || 'el anfitrión')}` : falta || (sin ? `¡A jugar! (${sin} cargando)` : '¡A jugar!')}</button></div>`, () => {
     if (r.jug.length > cuantos) $('hojaIn').querySelector('.rueda').scrollTop = 1e4; cuantos = r.jug.length;
     const sub = f => () => { creando = true; f(); };
-    $('vSal').onclick = sub(() => { abre('<h2>¿Salir de la sala?</h2><p>Los demás pueden seguir sin ti.</p><div class="pie"><button class="ok" id="sNo">Quedarme</button><button id="sSi" class="peligro">Salir</button></div>'); $('sNo').onclick = vuelveSala; $('sSi').onclick = salir; });
-    $('lInv').onclick = sub(hojaInvita); $('lAj').onclick = sub(() => ajustes(vuelveSala)); $('lNom').onclick = personaje; ataEcha(); if (!h) return;
+    $('lInv').onclick = $('lCod').onclick = sub(hojaInvita); $('lInfo').onclick = ayuda; $('lAj').onclick = sub(() => ajustes(vuelveSala)); $('lNom').closest('li').onclick = personaje; ataEcha(); if (!h) return;
     $('lBot').onclick = () => { suena('entra'); Sala.bot(); }; $('lMapa').onclick = sub(eligeMapa); if ($('lZon')) $('lZon').onclick = () => zonasSala();
-    alTocar('dura', v => Sala.pone('dura', +v)); alTocar('mando', v => Sala.pone('mando', v === 'true')); $('vYa').onclick = Sala.empieza;
+    alTocar('dura', v => Sala.pone('dura', +v)); $('lMin').onclick = otroTiempo; alTocar('mando', v => Sala.pone('mando', v === 'true')); $('vYa').onclick = Sala.empieza;
   });
+}
+// Los minutos que se quieran, de 1 a 480
+function otroTiempo() {
+  modal(`<div role="dialog" aria-labelledby="mTit"><form class="cuerpo" id="fMin" novalidate><h2 id="mTit">¿Cuántos minutos?</h2><p>De 1 a 480 (8 horas).</p>${conLapiz(`<input id="nMin" type="number" inputmode="numeric" min="1" max="480" step="1" aria-label="Minutos de partida" value="${S.sala.dura}">`)}<p class="nota" id="minMal" role="alert"></p><div class="pie"><button class="ok">Listo</button><button type="button" id="mNo">Cancelar</button></div></form></div>`);
+  $('nMin').focus(); $('nMin').select(); $('mNo').onclick = cierraModal;
+  $('fMin').onsubmit = e => { e.preventDefault(); const v = +$('nMin').value; if (!Number.isInteger(v) || v < 1 || v > 480) { $('minMal').textContent = 'Escribe un número del 1 al 480.'; return $('nMin').focus(); } cierraModal(); Sala.pone('dura', v); };
 }
 // Tu personaje: se ve andando y cada cambio se aplica al momento. Los colores que ya lleva otro salen tachados.
 function personaje() {
-  const y = Sala.mio(), nom = y.n; let de = '';
-  modal(`<div role="dialog" aria-label="Tu personaje"><div class="yoVe"><canvas width="440" height="620" aria-hidden="true"></canvas></div><div class="cuerpo"><input id="pNom" maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Tu nombre" value="${esc(nom)}">
+  const y = Sala.mio(), nom = y.n; let de = ''; yoVisto = true; try { localStorage.setItem('maleza.personaje', 1); } catch {}
+  modal(`<div role="dialog" aria-label="Tu personaje"><div class="yoVe"><canvas width="440" height="620" aria-hidden="true"></canvas></div><div class="cuerpo">${conLapiz(`<input id="pNom" maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Tu nombre" value="${esc(nom)}">`)}
     <h3>Camiseta</h3><div class="mues" id="pCam"></div><h3>Piel</h3><div class="mues p6" id="pPiel"></div><h3>Peinado</h3><div class="gorros" id="pPelo"></div><h3>Sombrero</h3><div class="gorros" id="pGor"></div></div><div class="pie fijo"><button class="ok" id="pYa">Listo</button></div></div>`);
-  const cierraYo = () => { const v = $('pNom').value.trim(); cierraModal(); if (v && v !== nom) Sala.renombra(v); }, cv = $('modal').querySelector('canvas');
+  const cierraYo = () => { const v = $('pNom').value.trim(); cierraModal(); if (v && v !== nom) Sala.renombra(v); else if (S.sala?.fase === 'sala' && !creando) vestibulo(); }, cv = $('modal').querySelector('canvas');
   const elige = (caja, f) => $(caja).querySelectorAll('button').forEach((b, i) => b.onclick = () => { f(i); });
   const pinta = () => {
     const y = Sala.mio(); if (!y) return; const usados = S.sala.jug.filter(j => j !== y).map(j => j.c), id = [y.c, y.pi, y.pe, y.so, usados].join('|'); if (id === de) return; const color = de.split('|')[0] !== String(y.c) || de.split('|')[1] !== String(y.pi); de = id;
@@ -288,11 +293,11 @@ function duelos() {
 function cierraDuelo() { const gana = dv?.gana && S.sala?.fase === 'juego'; dv = null; ocupado = false; $('combate').hidden = true; if (gana) vuelaMedalla(); }
 
 /* ---------- Arranque ---------- */
-Sala.inicia({ estado, tic, mundo, fuera, lenta: () => { if ($('eTxt')) $('eTxt').textContent = 'Nadie contesta todavía. Comprueba que el anfitrión tiene la sala abierta y que hay cobertura.'; }, vieja: () => avisa('Hay una versión nueva del juego. Recarga la página.', 0), relevo: () => avisa('Ahora llevas tú la sala.', 4000), red: () => {} });
+Sala.inicia({ clave: () => history.replaceState(null, '', '#s=' + S.clave), estado, tic, mundo, fuera, lenta: () => { if ($('eTxt')) $('eTxt').textContent = 'Nadie contesta todavía. Comprueba que el anfitrión tiene la sala abierta y que hay cobertura.'; }, vieja: () => avisa('Hay una versión nueva del juego. Recarga la página.', 0), relevo: () => avisa('Ahora llevas tú la sala.', 4000), red: () => {} });
 usaMapa(G.actual); ponCasa();
 {
-  const k = location.hash.startsWith('#s=') ? location.hash.slice(3) : '';
-  if (Sala.vuelve(esClave(k) ? k : '')) alEntrar(); else if (esClave(k)) pideNombre('Te han invitado a una sala', '<p>Jugaréis en el mismo mapa y os veréis unos a otros mientras dure la partida.</p>', 'Entrar', n => { Sala.entra(n, k); alEntrar(); }); else portada();
+  const k = location.hash.startsWith('#s=') ? limpiaClave(location.hash) : '';
+  if (Sala.vuelve(esClave(k) ? k : '')) alEntrar(); else if (esClave(k)) pideNombre(`Te invitan a la sala ${k}`, '<p>Jugaréis en el mismo mapa y os veréis unos a otros mientras dure la partida.</p>', 'Entrar', n => { Sala.entra(n, k); alEntrar(); }); else portada();
 }
-addEventListener('hashchange', () => { if (location.hash.startsWith('#s=') && location.hash.slice(3) !== S.clave) location.reload(); });
+addEventListener('hashchange', () => { if (location.hash.startsWith('#s=') && limpiaClave(location.hash) !== S.clave) location.reload(); });
 requestAnimationFrame(cuadro);
