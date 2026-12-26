@@ -4,8 +4,8 @@
 // Estilo común: tinta oscura, luz desde arriba a la izquierda, tres tonos por volumen y textura de pincel.
 const TINTA = '#2b1b17', SOMBRA = '#2b1b1755';
 const PALETA = {
-  tierra: [222, 188, 132], piedra: '#d6ccbb', prado: '#a4bf5c', monte: '#5f8443', agua: '#58b3c4', asfalto: '#b8afa3', senda: '#ecd29c',
-  copas: [[72, 126, 62], [98, 148, 62], [52, 108, 74], [178, 122, 52]], tejas: [[208, 104, 62], [170, 158, 148], [200, 150, 100]],
+  tierra: [214, 178, 122], piedra: '#cfc3ad', prado: '#9cbc62', monte: '#5f8443', agua: '#4f9fba', asfalto: '#b3a994', senda: '#e4c78e',
+  copas: [[72, 126, 62], [98, 148, 62], [52, 108, 74], [178, 122, 52]], tejas: [[196, 134, 84], [176, 150, 120], [204, 162, 110]],
 };
 const Pintor = {
   C: 0.5, T: 20, // metros por celda del análisis y por trozo
@@ -159,6 +159,7 @@ const Pintor = {
       g.setLineDash([.45, .95]); g.beginPath(); for (let j = -R, k = 0; j < R; j += .9, k++) { g.moveTo(-R + k % 3 * .5, j); g.lineTo(R, j); } g.stroke(); g.setLineDash([]);
       g.strokeStyle = TINTA; g.lineWidth = .42; g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.stroke(); g.strokeStyle = this.rgb(col, 1.3); g.lineWidth = .24; g.stroke();
     } else { g.strokeStyle = this.rgb(col, .6); g.lineWidth = .3; g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.stroke(); }
+    if (!lejos) { g.fillStyle = 'rgba(255,207,110,.85)'; g.fillRect(-R * .45, -.22, R * .9, .44); }   // cinta de la tapa
     g.restore();
     this.traza(g, [e]); g.strokeStyle = TINTA; g.lineWidth = lejos ? .35 : .22; g.stroke();
   },
@@ -186,7 +187,7 @@ const Pintor = {
       this.traza(g, [l], false); const w = a * .8, d = a > 3;
       g.strokeStyle = k === 2 ? (d ? '#7f766b' : '#a5824c') : k ? (d ? '#d3cbbf' : '#f8e6bd') : d ? P.asfalto : P.senda; g.lineWidth = k === 2 ? w + .5 : k ? w + .2 : w - .3; g.stroke();
     }
-    pon(.22);
+    pon(.1);
     this.textura(g, x0, y0, lado, lado, lejos ? 60 : 9);
     if (!lejos) for (let x = Math.floor(x0) - 1; x < x0 + lado + 1; x++) for (let y = Math.floor(y0) - 1; y < y0 + lado + 1; y++) { // detalles
       const z = this.azar(x, y); if (z > .22) continue;
@@ -208,7 +209,7 @@ const Pintor = {
     if (foto && !lejos) { const p = this.contorno(S, 'prado', x0, y0, lado); g.save(); g.clip(p, 'evenodd'); g.strokeStyle = 'rgba(120,80,30,.14)'; g.lineWidth = .12; g.beginPath(); for (let u = x0 - lado; u < x0 + lado; u += .5) { g.moveTo(u, y0); g.lineTo(u + lado, y0 + lado); } g.stroke(); g.restore(); }   // ondulado de cartón en el prado
     for (const [a, l] of m.caminos) if (a < 0 && ver(l)) { this.traza(g, [l], false); for (const [col, w] of [[TINTA, 2.3], ['#c9eef0', 2], [P.agua, 1.5]]) { g.strokeStyle = col; g.lineWidth = w; g.stroke(); } }
     for (const a of m.agua) if (a.some(l => ver(l))) { this.traza(g, a); g.fillStyle = P.agua; g.fill('evenodd'); orilla(() => g.stroke(), () => g.clip('evenodd')); }
-    if (foto) { const p = this.contorno(S, 'agua', x0, y0, lado); g.fillStyle = P.agua; g.fill(p, 'evenodd'); orilla(() => g.stroke(p), () => g.clip(p, 'evenodd')); }
+    if (foto) { const p = this.contorno(S, 'agua', x0, y0, lado); g.fillStyle = P.agua; g.fill(p, 'evenodd'); orilla(() => g.stroke(p), () => g.clip(p, 'evenodd')); if (!lejos) { g.save(); g.clip(p, 'evenodd'); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = .1; g.beginPath(); for (let v = y0; v < y0 + lado; v += .6) { g.moveTo(x0, v); g.lineTo(x0 + lado, v); } g.stroke(); g.restore(); } }
     if (!lejos) { g.lineWidth = .12; g.strokeStyle = '#d8f4f4b0'; g.beginPath(); for (let x = Math.floor(x0 / 3) * 3 - 3; x < x0 + lado + 3; x += 3) for (let y = Math.floor(y0 / 3) * 3 - 3; y < y0 + lado + 3; y += 3) { // ondas
       const z = this.azar(x, y), i = Math.max(0, (y + r) / this.C | 0) * S.N + Math.max(0, (x + r) / this.C | 0); if (z > .5 || !S.mojado[i] || !S.mojado[i + 3]) continue;
       const a = x + z * 2, b = y + z * 3; g.moveTo(a - .6, b); g.quadraticCurveTo(a - .3, b - .25, a, b); g.quadraticCurveTo(a + .3, b + .25, a + .6, b); } g.stroke(); }
