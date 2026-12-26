@@ -33,8 +33,8 @@ export default function taller(THREE) {
   papel.onBeforeCompile = s => { s.uniforms.fino = fino;
     s.vertexShader = 'attribute vec2 aUv; attribute vec4 aLado; attribute float aAzar; varying vec2 vQ; varying vec4 vL; varying float vA; attribute float aZona; varying float vZ; varying vec3 vN3;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ = aUv; vL = aLado; vA = aAzar; vZ = aZona; vN3 = normal;');
     s.fragmentShader = `varying vec2 vQ; varying vec4 vL; varying float vA; varying float vZ; varying vec3 vN3; uniform float fino; float hz(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5); }\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec4 d = vec4(vQ.x, 1. - vQ.x, vQ.y, 1. - vQ.y); vec3 k = diffuseColor.rgb * (.95 + vA * .1);
-        k *= .97 + .06 * hz(vec2(floor(vQ.x * 5.), floor(vQ.y * 22.)) + vA * 9.);                       // fibra del papel
+      { vec4 d = vec4(vQ.x, 1. - vQ.x, vQ.y, 1. - vQ.y); vec3 k = diffuseColor.rgb * (1. + (vA - .5) * mix(.1, .02, fino));
+        k *= 1. + (hz(vec2(floor(vQ.x * 5.), floor(vQ.y * 22.)) + vA * 9.) - .5) * mix(.06, .03, fino);                       // fibra del papel
         float junta = min(min(d.x, d.y), min(d.z, d.w)); k *= 1. - .1 * (1. - fino) * (1. - smoothstep(.0, .06, junta)); // junta entre bloques
         if (vZ > 2.5 && abs(vN3.y) < .5 && (vZ < 3.5 || abs(vN3.x) > .5)) { float o = abs(fract(vQ.x * 1.5) * 2. - 1.), y = .16 + .68 * o, e = abs(vQ.y - y); k *= .8; k = mix(k, vec3(1., .9, .72), .75 * (1. - smoothstep(.1, .17, e))); k = mix(k, vec3(.98, .88, .7), step(.88, abs(vQ.y - .5) * 2.) * .8); } // costado de cartón ondulado
         vec4 fuera = step(.5, vL) * (1. - smoothstep(vec4(mix(.07, .1, fino)), vec4(mix(.1, .16, fino)), d)), hondo = step(.5, -vL) * (1. - smoothstep(0., .55, d));
@@ -49,7 +49,7 @@ export default function taller(THREE) {
   function foto(M, { w, h, px, gira = 0, baja = .4, cx = w / 2, cy = h / 2, oculta, zonas }) {
     const E = 3, W = w * E, Hh = h * E, esc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-cx / px, (w - cx) / px, cy / px, -(h - cy) / px, -200, 400), G = new THREE.Group(); gl.setSize(W, Hh, false);
     cam.position.set(0, Math.sin(baja) * 60, Math.cos(baja) * 60); cam.lookAt(0, 0, 0); sol.position.set(-30, 56, 46); relleno.position.copy(cam.position); esc.add(sol, sol.target, cielo, relleno, relleno.target, G); fino.value = +!!M.fino; G.rotation.y = gira;
-    const m = new THREE.Mesh(malla(M), zonas ? zona : papel); m.castShadow = m.receiveShadow = true; G.add(m); if (oculta) { const t = new THREE.Mesh(malla(oculta), tapa); t.renderOrder = -1; G.add(t); }
+    const m = new THREE.Mesh(malla(M), zonas ? zona : papel); G.add(m); for (const q of M.partes || []) { const g = new THREE.Mesh(malla(q.M).translate(0, -q.y, 0), m.material); g.position.y = q.y; g.rotation.x = q.giro; G.add(g); } G.children.forEach(q => { q.castShadow = q.receiveShadow = true; }); if (oculta) { const t = new THREE.Mesh(malla(oculta), tapa); t.renderOrder = -1; G.add(t); }
     gl.render(esc, cam); G.children.forEach(q => q.geometry.dispose());
     let k = gl.domElement; const o = document.createElement('canvas'); o.width = w; o.height = h; const g = o.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(k, 0, 0, w, h); return o;
   }
