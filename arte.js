@@ -1,6 +1,6 @@
 'use strict';
 // DIBUJOS. Los del mapa van en dos hojas (arte/mapa.webp) y en capas (explorador, sombreros y sus máscaras «-m»); los de botones y tarjetas van sueltos.
-// Salen de las láminas arte/lamina-gemini*.jpg con tools/arte/recorta.js. Si una hoja no carga, el mapa se pinta con las formas de pintor.js y juego.js.
+// Son modelos de vóxeles hechos con tools/arte/genera-voxel.cjs. Si una hoja no carga, el mapa se pinta con las formas de pintor.js y juego.js.
 const Arte = {
   hojas: {}, // nombre: [tamaño completo, mitad, cuarto], para que se vean nítidos de lejos
   sueltas: [], // se guardan para que el navegador no las suelte
@@ -27,12 +27,12 @@ const Arte = {
     }
     g.putImageData(D, 0, 0); return k;
   },
-  // Esconde el pelo que asomaría por encima del sombrero y repasa el corte con tinta
+  // Esconde el pelo que asomaría por encima del sombrero y oscurece el corte
   mete(g, s, x0, dy, e, orejas, cae) { // cae: cuánto se inclina el corte por los lados; orejas: también el que se vería entre ellas y el gorro
     const w = s.width, h = s.height, S = s.getContext('2d').getImageData(0, 0, w, h).data, D = g.getImageData(x0, 0, w, h), a = D.data, lee = (x, y) => S[(y * w + x) * 4 + 3] > 128;
     const alto = Array.from({ length: w }, (_, x) => { for (let y = 0; y < h; y++) if (lee(x, y)) return y; return -1; }), bajo = x => { for (let y = h - 1; y >= 0; y--) if (lee(x, y)) return y; return 0; };
     const i0 = alto.findIndex(v => v >= 0), i1 = alto.findLastIndex(v => v >= 0), m = Math.round(6 * e), izq = bajo(i0 + m) - 2 * m, der = bajo(i1 - m) - 2 * m;
-    for (let x = 0; x < w; x++) { const fuera = x < i0 || x > i1, l = Math.round((x < i0 ? izq + (i0 - x) * cae : x > i1 ? der + (x - i1) * cae : orejas && Math.min(x - i0, i1 - x) < 5 * m ? bajo(x) - m / 2 : alto[x] + m / 2) + dy); for (let y = 0; y < Math.min(h, l + (fuera ? m + 2 : 0)); y++) { const i = (y * w + x) * 4; if (y < l) a[i + 3] = 0; else if (a[i + 3]) { a[i] = 61; a[i + 1] = 43; a[i + 2] = 31; } } }
+    for (let x = 0; x < w; x++) { const fuera = x < i0 || x > i1, l = Math.round((x < i0 ? izq + (i0 - x) * cae : x > i1 ? der + (x - i1) * cae : orejas && Math.min(x - i0, i1 - x) < 5 * m ? bajo(x) - m / 2 : alto[x] + m / 2) + dy); for (let y = 0; y < Math.min(h, l + (fuera ? m + 2 : 0)); y++) { const i = (y * w + x) * 4; if (y < l) a[i + 3] = 0; else if (a[i + 3]) for (let n = 0; n < 3; n++) a[i + n] *= .72; } }
     g.putImageData(D, x0, 0);
   },
   viste(y, grande) { // tres posturas seguidas; en el mapa basta con la mitad de tamaño

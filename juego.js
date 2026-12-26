@@ -139,11 +139,10 @@ const cv = $('mapa'); let c = cv.getContext('2d'); // final.js lo cambia un mome
 let W, H, cam = { x: 0, y: 0, z: 14 };
 function mide() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener('resize', mide); mide();
-let semilla = 7; const rnd = () => (semilla = semilla * 16807 % 2147483647) / 2147483647;
-const matas = Array.from({ length: 260 }, () => [rnd() * 130 - 65, rnd() * 100 - 50, .3 + rnd() * .7]).filter(m => !dentro(m, PARCELA));
 const camino = (pts, cierra = true) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (cierra) c.closePath(); };
 const bola = (x, y, r, f) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = f; c.fill(); };
-const TEJAS = PALETA.tejas, COPAS = ARBOLES.map(([x, y]) => PALETA.copas[Pintor.azar(x, y) * 3 | 0]);
+const DIBUJADO = { r: 80, edif: [CASA, ...EDIFICIOS], caminos: CAMINOS.map(l => [4.5, l, 1]), agua: [], verde: [PARCELA] }; // el mapa hecho a mano, con la misma maqueta que los de verdad
+const COPAS = ARBOLES.map(([x, y]) => PALETA.copas[Pintor.azar(x, y) * 3 | 0]);
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let antes = 0;
 function cuadro(t) {
@@ -160,12 +159,7 @@ function cuadro(t) {
   cam.x += (cx - cam.x) * g; cam.y += (cy - cam.y) * g; cam.z += (z - cam.z) * g;
   c.fillStyle = '#c69a68'; c.fillRect(0, 0, W, H);
   c.save(); c.translate(W / 2, H / 2); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); c.lineJoin = c.lineCap = 'round';
-  if (generado()) suelo(); else {
-  for (const [x, y, r] of matas) bola(x, y, r, '#a98a4c');
-  for (const l of CAMINOS) { camino(l, false); for (const [q, w] of [['#a5824c', 4.4], ['#f8e6bd', 4.1], [PALETA.senda, 3.6]]) { c.strokeStyle = q; c.lineWidth = w; c.stroke(); } }
-  camino(PARCELA); c.fillStyle = '#e6c78e'; c.fill(); Pintor.textura(c, -90, -70, 180, 140, 9); camino(PARCELA); c.strokeStyle = TINTA; c.lineWidth = .55; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .25; c.stroke();
-  }
-  if (generado()) campamento(t); else { for (const e of [...EDIFICIOS, CASA]) Pintor.sombraCasa(c, e); EDIFICIOS.forEach((e, i) => Pintor.casa(c, e, TEJAS[[2, 1, 2][i]])); Pintor.casa(c, CASA, TEJAS[0]); }
+  suelo(); if (generado()) campamento(t);
   const kc = todo ? Math.max(1.1, 17 / cam.z) : 1.1; // en la vista completa, tamaño de icono
   if (vista === 'zonas') pintaZonas(); // en partida no las ve nadie, tampoco el anfitrión
   const cosas = [...(vista === 'zonas' ? [] : cajas()), ...(oro ? [oro] : [])].map(k => [k.y, () => Pintor.caja(c, k.x, k.y, k === oro ? kc * 1.35 : kc, quieto ? 0 : t, k === oro)]);
@@ -182,11 +176,11 @@ const zJuego = () => Math.max(16, Math.min(W, H) / 23);
 let marco = [0, 0, 26, 36];
 function encuadra() { const x = limite.map(p => p[0]), y = limite.map(p => p[1]), a = Math.min(...x), b = Math.max(...x), d = Math.min(...y), e = Math.max(...y); marco = [(a + b) / 2, (d + e) / 2, b - a, e - d]; }
 function suelo() {
-  const r = D.r;
-  c.fillStyle = '#4a5a35'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8);
+  const r = cuadroP?.r || D.r || 70;
+  c.fillStyle = '#5c8a48'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8);
   if (cuadroP) Pintor.dibuja(c, cuadroP, cam, W / 2 / cam.z, H / 2 / cam.z);
-  c.beginPath(); c.rect(-r * 4, -r * 4, r * 8, r * 8); limite.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = '#26331dA8'; c.fill('evenodd');
-  camino(limite); c.strokeStyle = TINTA; c.lineWidth = .9; c.stroke(); c.strokeStyle = '#fff4dc'; c.lineWidth = .4; c.stroke();
+  c.beginPath(); c.rect(-r * 4, -r * 4, r * 8, r * 8); limite.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = '#1f3a2c96'; c.fill('evenodd');
+  camino(limite); for (const [q, w] of [['#8a5a34', .9], ['#fff3d6', .62], ['#ee6a4e', .26]]) { c.strokeStyle = q; c.lineWidth = w; c.stroke(); }
 }
 function campamento(t) {
   if (Arte.hojas.mapa) {
@@ -222,7 +216,7 @@ function jugador(t) {
   if (modo === 'gps') { c.beginPath(); c.arc(0, 0, Math.min(prec, 12) / PERSONA, 0, 7); c.fillStyle = '#ffffff2b'; c.fill(); }
   figura(t, dist(yo, pinta) > .05, mira, col); c.restore();
 }
-const PERSONA = .85; // unos 2 m con sombrero, sea cual sea el tamaño del mapa
+const PERSONA = 1.1; // algo más grandes que de verdad, para que se vean las caras
 function chincheta(p, y, k = 1) {
   const col = VIVOS[y.c]; c.save(); c.translate(...p); c.scale(k, k); c.scale(1 / cam.z, 1 / cam.z); c.lineWidth = 2.5; c.strokeStyle = TINTA;
   c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-4, -9, -12, -13, -12, -22); c.arc(0, -22, 12, Math.PI, 0); c.bezierCurveTo(12, -13, 4, -9, 0, 0); c.closePath(); c.fillStyle = col; c.fill(); c.stroke();
@@ -410,7 +404,7 @@ async function usaMapa(id, suyo) { // suyo: el mapa de una sala, que no es de es
     if (!foto) avisa(suyo ? 'La foto aérea no ha llegado: verás el mapa sencillo.' : 'No encuentro la foto de este mapa. Créalo otra vez para recuperarla.', 6000); }
   if (generado()) { const m = D, t = $('aviso').textContent; if (!t) avisa('Dibujando el mapa…', 0); await espera(50); if (D !== m) return; if (!t) avisa('', 0); }
   const suyoD = D; await Arte.listo; if (D !== suyoD) return;
-  if (generado()) cuadroP = Pintor.prepara(D, foto, Math.min(40, zJuego() * Math.min(devicePixelRatio || 1, 2)));
+  cuadroP = Pintor.prepara(generado() ? D : DIBUJADO, foto, Math.min(40, zJuego() * Math.min(devicePixelRatio || 1, 2)));
   if (enSala()) return;
   if (!D.cajas || D.ritmo !== 2) { D.ritmo = 2; reparte(); } // los mapas de antes tenían menos cajas y más lentas
   if (modo === 'gps' && !D.origen && !(D === G && G.oculto)) calibra();

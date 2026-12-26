@@ -1,12 +1,16 @@
 'use strict';
-// Dibuja el mapa por encima de la foto: la clasifica (árbol, prado, piedra, tejado, agua) y la repinta
-// con contornos suaves. Se pinta por trozos, a la resolución de la pantalla, y la foto queda insinuada.
-// Estilo común: tinta oscura, luz desde arriba a la izquierda, tres tonos por volumen y textura de pincel.
-const TINTA = '#2b1b17', SOMBRA = '#2b1b1755';
+// Dibuja el mapa en bloques de cartulina: clasifica la foto (árbol, prado, piedra, tejado, agua), la junta con OpenStreetMap
+// y levanta una maqueta por casillas de 1 m. Cada escalón enseña su costado de cartón ondulado y el canto claro del papel.
+// Se pinta por trozos, a la resolución de la pantalla. La luz viene siempre de arriba a la izquierda.
+const TINTA = '#2b1b17', SOMBRA = '#3a22183d';
 const PALETA = {
-  tierra: [214, 178, 122], piedra: '#cfc3ad', prado: '#9cbc62', monte: '#5f8443', agua: '#4f9fba', asfalto: '#b3a994', senda: '#e4c78e',
-  copas: [[72, 126, 62], [98, 148, 62], [52, 108, 74], [178, 122, 52]], tejas: [[196, 134, 84], [176, 150, 120], [204, 162, 110]],
+  // cartulinas de cada terreno: tres tonos que se reparten a parches
+  agua: [[74, 176, 226], [88, 187, 234], [64, 166, 218]], tierra: [[230, 184, 118], [222, 174, 106], [238, 197, 136]], senda: [[247, 224, 170], [241, 212, 150], [251, 233, 190]],
+  asfalto: [[196, 190, 194], [187, 181, 187], [205, 199, 202]], piedra: [[222, 213, 198], [213, 203, 187], [230, 222, 208]], prado: [[142, 205, 76], [131, 196, 67], [154, 214, 88]], monte: [[84, 164, 72], [75, 153, 66], [94, 174, 80]],
+  copas: [[72, 150, 66], [130, 186, 66], [51, 140, 116], [226, 146, 56]], tejas: [[238, 106, 78], [222, 164, 104], [246, 190, 78]], papel: '#fff3d6', pared: '#fbe9c6',
 };
+// terrenos por número, con la altura de cada uno en escalones
+const SUELOS = ['agua', 'tierra', 'senda', 'asfalto', 'piedra', 'prado', 'monte'], ALTO = [0, 1, 1, 1, 2, 2, 3], ESCALON = .42, MURO = 1.5;
 const Pintor = {
   C: 0.5, T: 20, // metros por celda del análisis y por trozo
   prepara(m, foto, res) {
@@ -22,7 +26,6 @@ const Pintor = {
     const F = { prado: new Uint8Array(n2), piedra: new Uint8Array(n2), arbol: new Uint8Array(n2), tejado: new Uint8Array(n2), agua: new Uint8Array(n2) };
     S.mojado = new Uint8Array(n2); for (let i = 0; i < n2; i++) S.mojado[i] = osm[i * 4 + 2] > 200 ? 1 : 0;
     let px = null;
-    const tierra = [0, 0, 0, 0];
     if (foto) {
       const f = document.createElement('canvas'); f.width = f.height = N;
       const h = f.getContext('2d', { willReadFrequently: true }); h.imageSmoothingQuality = 'high'; h.drawImage(foto, 0, 0, N, N);
@@ -35,18 +38,16 @@ const Pintor = {
         else if (R > G * 1.3 && R > B * 1.5 && l > 75) F.tejado[i] = 255;
         else if (G > R - 3 && G > B + 14) F.prado[i] = 255;
         else if (dif < 46 && l > 105) F.piedra[i] = 255;
-        else if (l > 100) { tierra[0] += R; tierra[1] += G; tierra[2] += B; tierra[3]++; }
       }
     }
     for (const q in F) S.campos[q] = this.suaviza(this.suaviza(F[q], N), N);
-    const t = tierra[3] ? tierra.slice(0, 3).map(v => v / tierra[3]) : [214, 184, 130];
-    S.suelo = this.mezcla(PALETA.tierra, t, .3);
     if (px) this.planta(S, osm);
     for (const e of m.edif) { // color del tejado, según la foto
       let col = PALETA.tejas[0];
-      if (px) { const q = this.color(S, this.centro(e)), d = Math.max(...q) - Math.min(...q); col = this.mezcla(PALETA.tejas[q[0] > q[1] * 1.2 ? 0 : d < 50 ? 1 : 2], q, .2); }
+      if (px) { const q = this.color(S, this.centro(e)), d = Math.max(...q) - Math.min(...q); col = PALETA.tejas[q[0] > q[1] * 1.2 ? 0 : d < 50 ? 1 : 2]; }
       S.casas.push([e, col]);
     }
+    this.casillas(S, osm); this.tejados(S);
     S.todo = document.createElement('canvas'); S.todo.width = S.todo.height = 1500;
     this.trozo(S, S.todo, -r, -r, 2 * r, 1500 / (2 * r));
     return S;
@@ -74,176 +75,133 @@ const Pintor = {
       const cx = i % N, cy = i / N | 0, z = this.azar(cx, cy), R = Math.min(q * this.C * 1.15, 2.6 + z * 1.6), h = Math.ceil(R * 1.25 / this.C);
       for (let y = Math.max(0, cy - h); y <= Math.min(N - 1, cy + h); y++) for (let x = Math.max(0, cx - h); x <= Math.min(N - 1, cx + h); x++) if ((x - cx) ** 2 + (y - cy) ** 2 < h * h) tapado[y * N + x] = 1;
       const p = [cx * this.C - S.r, cy * this.C - S.r], f = this.color(S, p), seco = f[0] > f[1] * 1.02;
-      S.arboles.push([p[0], p[1], R, this.mezcla(PALETA.copas[seco ? 3 : z * 3 | 0], f, .15), seco ? 3 : z * 3 | 0]);
+      S.arboles.push([p[0], p[1], R, PALETA.copas[seco ? 3 : z * 3 | 0], seco ? 3 : z * 3 | 0]);
     }
     S.arboles.sort((a, b) => a[1] - b[1]);
   },
-  // Contornos de un campo en una ventana: marching squares, enlazado y curvas por los puntos medios.
-  contorno(S, campo, x0, y0, lado, u = 110) {
-    const { N } = S, C = this.C, a = S.campos[campo], i0 = Math.max(0, ((x0 + S.r) / C | 0) - 4), j0 = Math.max(0, ((y0 + S.r) / C | 0) - 4);
-    const i1 = Math.min(N - 1, i0 + (lado / C | 0) + 9), j1 = Math.min(N - 1, j0 + (lado / C | 0) + 9), sig = new Map(), pt = new Map();
-    const v = (i, j) => i <= i0 || j <= j0 || i >= i1 || j >= j1 ? 0 : a[j * N + i];
-    const H = (i, j) => { const k = (j * N + i) * 2; if (!pt.has(k)) { const p = v(i, j), q = v(i + 1, j); pt.set(k, [(i + (u - p) / (q - p) + .5) * C - S.r, (j + .5) * C - S.r]); } return k; };
-    const V = (i, j) => { const k = (j * N + i) * 2 + 1; if (!pt.has(k)) { const p = v(i, j), q = v(i, j + 1); pt.set(k, [(i + .5) * C - S.r, (j + (u - p) / (q - p) + .5) * C - S.r]); } return k; };
-    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-      const c = (v(i, j) > u ? 8 : 0) | (v(i + 1, j) > u ? 4 : 0) | (v(i + 1, j + 1) > u ? 2 : 0) | (v(i, j + 1) > u ? 1 : 0);
-      if (!c || c === 15) continue;
-      const t = () => H(i, j), b = () => H(i, j + 1), l = () => V(i, j), r = () => V(i + 1, j), s = (x, y) => sig.set(x, y);
-      switch (c) { // el interior queda siempre a la izquierda
-        case 8: s(l(), t()); break; case 4: s(t(), r()); break; case 2: s(r(), b()); break; case 1: s(b(), l()); break;
-        case 12: s(l(), r()); break; case 6: s(t(), b()); break; case 3: s(r(), l()); break; case 9: s(b(), t()); break;
-        case 14: s(l(), b()); break; case 13: s(b(), r()); break; case 11: s(r(), t()); break; case 7: s(t(), l()); break;
-        case 10: s(l(), t()); s(r(), b()); break; case 5: s(t(), r()); s(b(), l()); break;
-      }
+  // Terreno por casillas de 1 m: gana el tipo que más ocupa, y se quitan las casillas sueltas.
+  casillas(S, osm) {
+    const { N, m, r } = S, M = S.M = N >> 1, k = document.createElement('canvas'); k.width = k.height = M; const g = k.getContext('2d', { willReadFrequently: true }), F = S.campos;
+    g.setTransform(1, 0, 0, 1, M / 2, M / 2); g.lineCap = g.lineJoin = 'round'; for (const grande of [0, 1]) for (const [a, l] of m.caminos) if (a > 0 && +(a > 3) === grande) { this.traza(g, [l], false); g.strokeStyle = grande ? '#0f0' : '#f00'; g.lineWidth = Math.max(1.5, a * .8); g.stroke(); }
+    const via = g.getImageData(0, 0, M, M).data; let T = new Uint8Array(M * M); g.clearRect(-M, -M, 2 * M, 2 * M); if (m.verde) { g.fillStyle = '#f00'; this.traza(g, m.verde); g.fill(); } const verde = g.getImageData(0, 0, M, M).data;
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+      const q = j * M + i, p = j * 2 * N + i * 2, suma = f => f[p] + f[p + 1] + f[p + N] + f[p + N + 1], agua = osm[p * 4 + 2] + osm[(p + 1) * 4 + 2] + osm[(p + N) * 4 + 2] + osm[(p + N + 1) * 4 + 2];
+      T[q] = agua > 440 || suma(F.agua) > 460 ? 0 : via[q * 4 + 3] > 110 ? via[q * 4 + 1] > via[q * 4] ? 3 : 2 : suma(F.arbol) > 470 ? 6 : suma(F.prado) > 440 || verde[q * 4 + 3] > 127 ? 5 : suma(F.piedra) > 470 ? 4 : !S.foto && !m.verde && this.ruido(i, j) > .42 ? 5 : 1;
     }
-    const g = new Path2D(), m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    while (sig.size) {
-      const l = []; let k = sig.keys().next().value;
-      while (sig.has(k)) { l.push(pt.get(k)); const q = sig.get(k); sig.delete(k); k = q; }
-      if (l.length < (campo === 'tejado' ? 40 : 9)) continue; // motas sueltas; en tejados, también coches
-      g.moveTo(...m(l.at(-1), l[0]));
-      l.forEach((p, i) => g.quadraticCurveTo(...p, ...m(p, l[(i + 1) % l.length]))); g.closePath();
-    }
-    return g;
+    for (let v = 0; v < 2; v++) { const b = T.slice(); for (let j = 1; j < M - 1; j++) for (let i = 1; i < M - 1; i++) { const q = j * M + i, t = T[q], n = [T[q - 1], T[q + 1], T[q - M], T[q + M]]; if (t === 2 || t === 3) continue; if (n.filter(x => x === t).length < 2) { const o = n.find((x, a) => n.indexOf(x) !== a); if (o !== undefined && (o !== 2 && o !== 3)) b[q] = o; } } T = b; }
+    S.tipo = T; S.luz = new Float32Array(M * M).fill(1); // la foto solo aclara u oscurece un poco cada casilla
+    if (S.px) for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const p = (j * 2 * N + i * 2) * 4; S.luz[j * M + i] = .95 + Math.min(1, (S.px[p] + 2 * S.px[p + 1] + S.px[p + 2]) / 800) * .1; }
+  },
+  ruido(i, j) { const f = (a, b) => this.azar(a, b), s = 9, x = i / s, y = j / s, a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b; return (f(a, b) * (1 - u) + f(a + 1, b) * u) * (1 - v) + (f(a, b + 1) * (1 - u) + f(a + 1, b + 1) * u) * v; },
+  // Tejados por casillas de medio metro. S.piso: 0 fuera; si no, cuánto se mete cada casilla en el tejado (los pisos suben hacia el centro).
+  tejados(S) {
+    const { N, r } = S, C = this.C, D = S.piso = new Uint8Array(N * N), Q = S.quien = new Uint16Array(N * N);
+    S.casas.forEach(([e], k) => { const x = e.map(p => p[0]), y = e.map(p => p[1]), f = v => Math.max(1, Math.min(N - 2, Math.floor((v + r) / C))); for (let j = f(Math.min(...y)); j <= f(Math.max(...y)); j++) for (let i = f(Math.min(...x)); i <= f(Math.max(...x)); i++) if (dentro([(i + .5) * C - r, (j + .5) * C - r], e)) { D[j * N + i] = 99; Q[j * N + i] = k + 1; } });
+    const v = new Uint8Array(N * N); // los que solo salen en la foto: manchas de más de 20 m², que si no son coches
+    for (let q = 0; q < N * N; q++) { if (v[q] || D[q] || S.campos.tejado[q] < 125) continue; const l = [q]; v[q] = 1; for (let k = 0; k < l.length; k++) for (const d of [1, -1, N, -N]) { const o = l[k] + d; if (o > 0 && o < N * N && !v[o] && !D[o] && S.campos.tejado[o] >= 125) { v[o] = 1; l.push(o); } } if (l.length > 80) for (const o of l) D[o] = 99; }
+    for (let q = N + 1; q < N * N; q++) if (D[q]) D[q] = Math.min(D[q], D[q - 1] + 1, D[q - N] + 1, D[q - N - 1] + 1);
+    for (let q = N * N - N - 2; q >= 0; q--) if (D[q]) D[q] = Math.min(D[q], D[q + 1] + 1, D[q + N] + 1, D[q + N + 1] + 1);
   },
   /* ---------- Piezas ---------- */
-  // Pinceladas en mosaico (la baldosa repite sin costuras).
+  // Fibra del papel en mosaico (la baldosa repite sin costuras).
   pincel() {
     if (this._p) return this._p;
     const n = 256, k = document.createElement('canvas'); k.width = k.height = n; const g = k.getContext('2d'); g.lineCap = 'round';
-    for (let i = 0; i < 420; i++) {
-      const x = this.azar(i, 1) * n, y = this.azar(i, 2) * n, a = -.5 + this.azar(i, 3) * .7, l = 8 + this.azar(i, 4) * 26;
-      g.strokeStyle = this.azar(i, 5) < .5 ? '#fff6dc' : '#3a2416'; g.globalAlpha = .05 + this.azar(i, 6) * .09; g.lineWidth = 1 + this.azar(i, 7) * 4;
-      for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { g.beginPath(); g.moveTo(x + dx, y + dy); g.quadraticCurveTo(x + dx + Math.cos(a) * l / 2 + 2, y + dy + Math.sin(a) * l / 2 - 2, x + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l); g.stroke(); }
+    for (let i = 0; i < 2600; i++) {
+      const x = this.azar(i, 1) * n, y = this.azar(i, 2) * n, a = this.azar(i, 3) * 6.28, l = this.azar(i, 4) ** 3 * 9;
+      g.strokeStyle = this.azar(i, 5) < .55 ? '#fffaf0' : '#8a5a36'; g.globalAlpha = .04 + this.azar(i, 6) * .12; g.lineWidth = .8 + this.azar(i, 7);
+      for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { if (x + dx < -9 || x + dx > n + 9 || y + dy < -9 || y + dy > n + 9) continue; g.beginPath(); g.moveTo(x + dx, y + dy); g.lineTo(x + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l + .1); g.stroke(); }
     }
     return this._p = k;
   },
+  // Costado de cartón ondulado: dos tapas claras y la onda en medio. Una baldosa por color de cartón.
+  onda(g, alto, x, y) {
+    if (!this._o) { const k = this._o = document.createElement('canvas'), q = k.getContext('2d'); k.width = 96; k.height = 64; q.fillStyle = '#9a6236'; q.fillRect(0, 0, 96, 64); q.lineJoin = 'round'; const z = d => { q.beginPath(); for (let i = -1; i < 4; i++) { q.lineTo(i * 48 - 24 + 24, 52 + d); q.lineTo(i * 48 + 24, 14 + d); } q.stroke(); };
+      q.strokeStyle = '#6f4322'; q.lineWidth = 9; z(4); q.strokeStyle = '#f0c892'; q.lineWidth = 7; z(0); q.fillStyle = '#e2b27a'; q.fillRect(0, 0, 96, 7); q.fillRect(0, 56, 96, 8); }
+    const p = g.createPattern(this._o, 'repeat'); p.setTransform(new DOMMatrix().translate(x, y).scale(alto / 64)); return p;
+  },
   textura(g, x, y, w, h, metros) { const p = g.createPattern(this.pincel(), 'repeat'); p.setTransform(new DOMMatrix().scale(metros / 256)); g.fillStyle = p; g.fillRect(x, y, w, h); },
-  copa(g, x, y, R, f, n) { const q = (i, k) => [x + Math.cos(f + i / n * 6.2832) * R * k, y + Math.sin(f + i / n * 6.2832) * R * k]; g.beginPath(); g.moveTo(...q(0, .9)); for (let i = 0; i < n; i++) g.quadraticCurveTo(...q(i + .5, 1.24), ...q(i + 1, .9)); g.closePath(); },
   arbol(g, x, y, R, col, lejos, i = Math.max(0, PALETA.copas.indexOf(col))) { // i: cuál de los cuatro dibujos
-    const f = x + y, n = 7 + (R | 0);
-    g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + R * .3, y + R * .42, R, R * .9, 0, 0, 7); g.fill();
-    if (!lejos) { this.arbolCarton(g, x, y, R, col); return; }
-    if (Arte.pinta(g, 'arbol' + i, x, y, R * 2.16, .5, .5)) return;
-    if (lejos) { g.beginPath(); g.arc(x, y, R, 0, 7); } else this.copa(g, x, y, R, f, n);
-    g.fillStyle = this.rgb(col, .72); g.fill(); g.strokeStyle = TINTA; g.lineWidth = lejos ? .22 : .13; g.stroke();
-    if (lejos) { g.fillStyle = this.rgb(col); g.beginPath(); g.arc(x - R * .12, y - R * .14, R * .76, 0, 7); g.fill(); g.fillStyle = this.rgb(col, 1.25); g.beginPath(); g.arc(x - R * .28, y - R * .32, R * .4, 0, 7); g.fill(); return; }
-    this.copa(g, x - R * .12, y - R * .14, R * .78, f + 1, n); g.fillStyle = this.rgb(col); g.fill();
-    this.copa(g, x - R * .27, y - R * .31, R * .46, f + 2, Math.max(5, n - 3)); g.fillStyle = this.rgb(col, 1.24); g.fill();
-    g.strokeStyle = this.rgb(col, .5); g.lineWidth = .09; g.beginPath(); // hojas
-    for (let i = 0; i < 3 + R; i++) { const a = f * 3 + i * 2.4, d = R * (.25 + .5 * this.azar(i, f)), u = x + Math.cos(a) * d, v = y + Math.sin(a) * d; g.moveTo(u - .18, v); g.quadraticCurveTo(u, v + .2, u + .18, v); } g.stroke();
-    g.fillStyle = '#fffbe08c'; g.beginPath(); g.ellipse(x - R * .42, y - R * .48, R * .11, R * .07, -.7, 0, 7); g.fill();
+    g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + R * .34, y + R * .5, R * .98, R * .8, 0, 0, 7); g.fill();
+    if (Arte.pinta(g, 'arbol' + i, x, y, R * 2.3, .5, .5)) return;
+    for (const [k, l] of [[1, .8], [.72, 1], [.42, 1.2]]) { const a = R * k * .9, o = R * (1 - k) * .5; g.fillStyle = PALETA.papel; g.fillRect(x - a, y - a - o, 2 * a, 2 * a); g.fillStyle = this.rgb(col, l); g.fillRect(x - a + .06, y - a - o + .06, 2 * a - .12, 2 * a - .12); }
   },
-  // Árbol de cartón: bloques en isométrico con tres caras (luz arriba a la izquierda) y canto de tinta.
-  arbolCarton(g, x, y, R, col) {
-    const a = R * .42, b = R * .24, H = R * .5, cub = [];
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) if (!(k === 2 && (i || j)) && !(k === 1 && i && !j)) cub.push([i, j, k]);
-    cub.sort((p, q) => (p[0] + p[1] + p[2]) - (q[0] + q[1] + q[2]));
-    const poly = (pts, fill) => { g.beginPath(); pts.forEach(([u, v], n) => n ? g.lineTo(u, v) : g.moveTo(u, v)); g.closePath(); g.fillStyle = fill; g.fill(); g.stroke(); };
-    g.lineJoin = 'round'; g.strokeStyle = TINTA; g.lineWidth = R * .05;
-    for (const [i, j, k] of cub) {
-      const bx = x + (i - j) * a, by = y + (i + j - 1) * b - k * H, v = (this.azar(i + k * 3 + x, j + y) - .5) * .12, c = this.rgb(col, 1 + v);
-      poly([[bx, by - H - b], [bx + a, by - H], [bx, by + b - H], [bx - a, by - H]], this.rgb(col, 1.22 + v));
-      poly([[bx - a, by - H], [bx, by + b - H], [bx, by + b], [bx - a, by]], c);
-      poly([[bx, by + b - H], [bx + a, by - H], [bx + a, by], [bx, by + b]], this.rgb(col, .72 + v));
+  // Tejados y paredes de la ventana, por casillas: cada piso del tejado es una plancha de cartulina con su canto.
+  casas(g, S, x0, y0, lado, lejos) {
+    const { N, r, piso: D, quien: Q } = S, C = this.C, f = v => Math.max(1, Math.min(N - 2, Math.floor((v + r) / C))), i0 = f(x0 - 3), i1 = f(x0 + lado + 1), j0 = f(y0 - 4), j1 = f(y0 + lado + 1), nivel = q => D[q] ? 1 + Math.min(3, (D[q] - 1) / 2 | 0) : 0, e = .02;
+    const sombra = new Path2D(); let hay = false; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (D[j * N + i]) { hay = true; sombra.rect(i * C - r + .9, j * C - r + MURO + .5, C + e, C + e); sombra.rect(i * C - r + .9, j * C - r + .8, C + e, C + e); } if (!hay) return;
+    g.fillStyle = SOMBRA; g.fill(sombra);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { // paredes: cuelgan hacia el sur
+      const q = j * N + i; if (!D[q] || D[q + N]) continue; const x = i * C - r, y = (j + 1) * C - r; g.fillStyle = PALETA.pared; g.fillRect(x, y, C + e, MURO); if (lejos) continue;
+      if ((i & 3) === 1 || (i & 3) === 2) { const a = (i & 3) === 1; g.fillStyle = '#8a5a34'; g.fillRect(x + (a ? .06 : 0), y + .3, C - .06 + e, .74); g.fillStyle = '#5fb4dc'; g.fillRect(x + (a ? .15 : 0), y + .39, C - .15 + e, .56); g.fillStyle = '#bfe6f4'; if (a) g.fillRect(x + .15, y + .39, .16, .3); }
+      g.fillStyle = this.onda(g, .3, 0, y + MURO - .3); g.fillRect(x, y + MURO - .3, C + e, .3); g.fillStyle = '#5a2f1a38'; g.fillRect(x, y, C + e, .2);
+      g.fillStyle = '#fffaf0'; if (!D[q - 1]) g.fillRect(x, y, .07, MURO); if (!D[q + 1]) g.fillRect(x + C - .07, y, .07, MURO);
+    }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * N + i; if (!D[q]) continue; const n = nivel(q), x = i * C - r, y = j * C - r, col = Q[q] ? S.casas[Q[q] - 1][1] : PALETA.tejas[0], no = nivel(q - N), so = nivel(q + N), oe = nivel(q - 1), es = nivel(q + 1);
+      g.fillStyle = this.rgb(col, .87 + n * .07 + (this.azar(i >> 1, j) - .5) * .06); g.fillRect(x, y, C + e, C + e); if (lejos) continue;
+      if (no > n) { g.fillStyle = this.onda(g, .24, 0, y); g.fillRect(x, y, C + e, .24); g.fillStyle = '#5a2f1a30'; g.fillRect(x, y + .24, C + e, .12); } if (oe > n) { g.fillStyle = '#5a2f1a30'; g.fillRect(x, y, .16, C); }
+      g.fillStyle = PALETA.papel; if (so < n) g.fillRect(x, y + C - .07, C + e, .07); if (no < n) g.fillRect(x, y, C + e, .05); if (oe < n) g.fillRect(x, y, .06, C + e); if (es < n) g.fillRect(x + C - .06, y, .06, C + e);
     }
   },
-  // Tejado a dos aguas: cumbrera por el centro, faldón claro hacia la luz y oscuro al otro lado.
-  casa(g, e, col, lejos) {
-    let L = 0, ang = 0; e.forEach((p, i) => { const q = e[(i + 1) % e.length], d = dist(p, q); if (d > L) { L = d; ang = Math.atan2(q[1] - p[1], q[0] - p[0]); } });
-    const o = this.centro(e), R = Math.max(...e.map(p => dist(p, o))) + 1; if (Math.sin(ang) * .6 - Math.cos(ang) * .8 > 0) ang += Math.PI; // el lado -y local mira a la luz
-    this.traza(g, [e]); g.fillStyle = this.rgb(col, 1.08); g.fill();
-    g.save(); g.clip(); g.translate(...o); g.rotate(ang); g.fillStyle = this.rgb(col, .8); g.fillRect(-R, 0, 2 * R, R);
-    if (!lejos) {
-      g.lineWidth = .1; g.strokeStyle = this.rgb(col, .66); g.beginPath(); for (let i = -R; i < R; i += .7) { g.moveTo(i, -R); g.lineTo(i, R); } g.stroke();
-      g.setLineDash([.45, .95]); g.beginPath(); for (let j = -R, k = 0; j < R; j += .9, k++) { g.moveTo(-R + k % 3 * .5, j); g.lineTo(R, j); } g.stroke(); g.setLineDash([]);
-      g.strokeStyle = TINTA; g.lineWidth = .42; g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.stroke(); g.strokeStyle = this.rgb(col, 1.3); g.lineWidth = .24; g.stroke();
-    } else { g.strokeStyle = this.rgb(col, .6); g.lineWidth = .3; g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.stroke(); }
-    if (!lejos) { g.fillStyle = 'rgba(255,207,110,.85)'; g.fillRect(-R * .45, -.22, R * .9, .44); }   // cinta de la tapa
-    g.restore();
-    this.traza(g, [e]); g.strokeStyle = TINTA; g.lineWidth = lejos ? .35 : .22; g.stroke();
-  },
-  sombraCasa(g, e) { g.save(); g.translate(.9, 1.2); this.traza(g, [e]); g.fillStyle = SOMBRA; g.fill(); g.restore(); },
-
   trozo(S, cv, x0, y0, lado, esc) {
-    const g = cv.getContext('2d'), { m, r, foto } = S, P = PALETA, lejos = esc < 8;
-    const ver = (l, e = 6) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of l) { if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > d) d = y; } return b > x0 - e && a < x0 + lado + e && d > y0 - e && c < y0 + lado + e; };
-    const pon = o => { if (foto) { g.globalAlpha = o; g.drawImage(foto, -r, -r, 2 * r, 2 * r); g.globalAlpha = 1; } };
-    // Mancha de terreno con un labio de sombra abajo a la derecha y luz arriba a la izquierda.
-    const mancha = (campo, col, osc, luz, u) => {
-      const p = this.contorno(S, campo, x0, y0, lado, u);
-      if (!lejos) { g.save(); g.translate(.16, .22); g.fillStyle = osc; g.fill(p, 'evenodd'); g.restore(); }
-      g.fillStyle = col; g.fill(p, 'evenodd');
-      if (!lejos && luz) { g.save(); g.clip(p, 'evenodd'); g.translate(.12, .15); g.strokeStyle = luz; g.lineWidth = .2; g.stroke(p); g.restore(); }
-      g.strokeStyle = osc; g.lineWidth = .1; g.stroke(p);
-    };
-    const orilla = (pinta, clip) => { // agua: tinta fuera, franja oscura y espuma dentro
-      g.save(); clip(); g.strokeStyle = '#37889c'; g.lineWidth = 2.2; pinta(); g.strokeStyle = '#c9eef0'; g.lineWidth = .7; pinta(); g.restore(); g.strokeStyle = TINTA; g.lineWidth = .16; pinta();
-    };
-    g.setTransform(esc, 0, 0, esc, -x0 * esc, -y0 * esc); g.lineJoin = g.lineCap = 'round'; g.imageSmoothingQuality = 'high';
-    g.fillStyle = this.rgb(S.suelo); g.fillRect(x0, y0, lado, lado);
-    if (foto) { mancha('piedra', P.piedra, '#a99a84', '#efe8da'); mancha('prado', P.prado, '#74903c', '#c3d97c'); }
-    for (const k of [2, 1, 0]) for (const [a, l] of m.caminos) if (a > 0 && ver(l, 10)) {
-      this.traza(g, [l], false); const w = a * .8, d = a > 3;
-      g.strokeStyle = k === 2 ? (d ? '#7f766b' : '#a5824c') : k ? (d ? '#d3cbbf' : '#f8e6bd') : d ? P.asfalto : P.senda; g.lineWidth = k === 2 ? w + .5 : k ? w + .2 : w - .3; g.stroke();
+    const g = cv.getContext('2d'), { r, M, tipo: T, luz } = S, lejos = esc < 8, e = 1.2 / esc, f = v => Math.max(0, Math.min(M - 1, Math.floor(v + r))), i0 = f(x0 - 1), i1 = f(x0 + lado + 1), j0 = f(y0 - 1), j1 = f(y0 + lado + 1), t = (i, j) => T[Math.max(0, Math.min(M - 1, j)) * M + Math.max(0, Math.min(M - 1, i))];
+    g.setTransform(esc, 0, 0, esc, -x0 * esc, -y0 * esc); g.lineJoin = g.lineCap = 'round'; g.imageSmoothingQuality = 'high'; g.fillStyle = this.rgb(PALETA.tierra[0]); g.fillRect(x0, y0, lado, lado);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { // cartulinas
+      const q = T[j * M + i], a = this.azar((i + (j >> 1) % 2) >> 1, (j >> 1) + q * 7); g.fillStyle = this.rgb(PALETA[SUELOS[q]][a < .5 ? 0 : a < .76 ? 1 : 2], luz[j * M + i] * (.985 + this.azar(i, j) * .03)); g.fillRect(i - r, j - r, 1 + e, 1 + e);
     }
-    pon(.1);
-    this.textura(g, x0, y0, lado, lado, lejos ? 60 : 9);
-    if (!lejos) for (let x = Math.floor(x0) - 1; x < x0 + lado + 1; x++) for (let y = Math.floor(y0) - 1; y < y0 + lado + 1; y++) { // detalles
-      const z = this.azar(x, y); if (z > .22) continue;
-      const i = Math.max(0, (y + r) / this.C | 0) * S.N + Math.max(0, (x + r) / this.C | 0), a = x + z * 4, b = y + this.azar(y, x);
-      if (S.mojado[i]) continue;
-      if (Arte.hojas.mapa) {
-        if (S.campos.prado[i] > 130) { if (z < .02) Arte.pinta(g, z < .01 ? 'flor0' : 'flor1', a, b, .62); else if (z < .13) Arte.pinta(g, 'hierba', a, b, .75 + z * 3); }
-        else if (z < .05) { const q = .4 + z * 9; g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(a + .05, b - q * .1, q * .55, q * .3, 0, 0, 7); g.fill(); Arte.pinta(g, 'piedra', a, b, q); }
-        continue;
-      }
-      if (S.campos.prado[i] > 130) {
-        g.strokeStyle = '#5f7f33'; g.lineWidth = .09; g.beginPath(); g.moveTo(a - .22, b - .3); g.lineTo(a, b); g.lineTo(a + .04, b - .42); g.moveTo(a, b); g.lineTo(a + .26, b - .28); g.stroke();
-        if (z < .025) { g.fillStyle = z < .012 ? '#fff6dc' : '#f7c948'; g.strokeStyle = TINTA; g.lineWidth = .05; g.beginPath(); g.arc(a + .5, b - .2, .13, 0, 7); g.fill(); g.stroke(); }
-      } else if (z < .07) {
-        const q = .1 + z * 2; g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(a + .05, b + .06, q, q * .7, 0, 0, 7); g.fill(); g.fillStyle = '#cbbfae'; g.beginPath(); g.ellipse(a, b, q, q * .7, 0, 0, 7); g.fill(); g.strokeStyle = '#6d5c4c'; g.lineWidth = .05; g.stroke();
-      }
+    if (!lejos) { g.fillStyle = '#5a34180f'; for (let i = i0; i <= i1; i++) g.fillRect(i - r, y0, .035, lado); for (let j = j0; j <= j1; j++) g.fillRect(x0, j - r, lado, .035); }
+    const S1 = new Path2D(), S2 = new Path2D(), W = lejos ? .16 : .085; // sombras del escalón: pegada y suave
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const h = ALTO[t(i, j)], n = ALTO[t(i, j - 1)] - h, o = ALTO[t(i - 1, j)] - h, no = ALTO[t(i - 1, j - 1)] - h, x = i - r, y = j - r, b = Math.max(0, n) * ESCALON;
+      if (n > 0) { S1.rect(x, y + b, 1, .1); S2.rect(x, y + b, 1, .3); } if (o > 0) { S1.rect(x, y + b, .1, 1 - b); S2.rect(x, y + b, .16 + .14 * o, 1 - b); } else if (no > 0 && n <= 0) S2.rect(x, y, .28, no * ESCALON + .2);
     }
-    if (foto) mancha('arbol', P.monte, '#3a5a2c', '#7ea055');
-    if (foto && !lejos) { const p = this.contorno(S, 'prado', x0, y0, lado); g.save(); g.clip(p, 'evenodd'); g.strokeStyle = 'rgba(120,80,30,.14)'; g.lineWidth = .12; g.beginPath(); for (let u = x0 - lado; u < x0 + lado; u += .5) { g.moveTo(u, y0); g.lineTo(u + lado, y0 + lado); } g.stroke(); g.restore(); }   // ondulado de cartón en el prado
-    for (const [a, l] of m.caminos) if (a < 0 && ver(l)) { this.traza(g, [l], false); for (const [col, w] of [[TINTA, 2.3], ['#c9eef0', 2], [P.agua, 1.5]]) { g.strokeStyle = col; g.lineWidth = w; g.stroke(); } }
-    for (const a of m.agua) if (a.some(l => ver(l))) { this.traza(g, a); g.fillStyle = P.agua; g.fill('evenodd'); orilla(() => g.stroke(), () => g.clip('evenodd')); }
-    if (foto) { const p = this.contorno(S, 'agua', x0, y0, lado); g.fillStyle = P.agua; g.fill(p, 'evenodd'); orilla(() => g.stroke(p), () => g.clip(p, 'evenodd')); if (!lejos) { g.save(); g.clip(p, 'evenodd'); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = .1; g.beginPath(); for (let v = y0; v < y0 + lado; v += .6) { g.moveTo(x0, v); g.lineTo(x0 + lado, v); } g.stroke(); g.restore(); } }
-    if (!lejos) { g.lineWidth = .12; g.strokeStyle = '#d8f4f4b0'; g.beginPath(); for (let x = Math.floor(x0 / 3) * 3 - 3; x < x0 + lado + 3; x += 3) for (let y = Math.floor(y0 / 3) * 3 - 3; y < y0 + lado + 3; y += 3) { // ondas
-      const z = this.azar(x, y), i = Math.max(0, (y + r) / this.C | 0) * S.N + Math.max(0, (x + r) / this.C | 0); if (z > .5 || !S.mojado[i] || !S.mojado[i + 3]) continue;
-      const a = x + z * 2, b = y + z * 3; g.moveTo(a - .6, b); g.quadraticCurveTo(a - .3, b - .25, a, b); g.quadraticCurveTo(a + .3, b + .25, a + .6, b); } g.stroke(); }
-    if (foto) {
-      const p = this.contorno(S, 'tejado', x0, y0, lado, 125), t = P.tejas[0];
-      g.save(); g.translate(.7, .95); g.fillStyle = SOMBRA; g.fill(p, 'evenodd'); g.restore(); g.fillStyle = this.rgb(t); g.fill(p, 'evenodd');
-      if (!lejos) { g.save(); g.clip(p, 'evenodd'); g.strokeStyle = this.rgb(t, .66); g.lineWidth = .1; g.beginPath(); for (let i = Math.floor(x0 / .7) * .7; i < x0 + lado; i += .7) { g.moveTo(i, y0); g.lineTo(i, y0 + lado); } g.stroke(); g.restore(); }
-      g.strokeStyle = TINTA; g.lineWidth = lejos ? .3 : .2; g.stroke(p);
+    g.fillStyle = '#4a26142b'; g.fill(S1); g.fill(S2);
+    if (!lejos) this.detalles(g, S, x0, y0, lado);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { // costados y cantos de papel
+      const q = t(i, j), h = ALTO[q], N = t(i, j - 1), u = ALTO[N] - h, x = i - r, y = j - r;
+      if (u > 0) { for (let k = 0; k < u; k++) { g.fillStyle = lejos ? '#b98250' : this.onda(g, ESCALON, 0, y + k * ESCALON); g.fillRect(x, y + k * ESCALON, 1 + e, ESCALON); } }
+      const v = q === 2 || q === 3, b = [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([a, c]) => { const w = t(i + a, j + c); return ALTO[w] < h || v && w !== q && ALTO[w] === h; }), l = v ? W * 2.2 : W; g.fillStyle = PALETA.papel;
+      if (b[0]) g.fillRect(x, y, 1 + e, l); if (b[1]) g.fillRect(x, y + 1 - l, 1 + e, l); if (b[2]) g.fillRect(x, y, l, 1 + e); if (b[3]) g.fillRect(x + 1 - l, y, l, 1 + e);
     }
-    const casas = S.casas.filter(([e]) => ver(e));
-    for (const [e] of casas) this.sombraCasa(g, e);
-    for (const [e, col] of casas) this.casa(g, e, col, lejos);
-    for (const [x, y, R, col, i] of S.arboles) if (x > x0 - 6 && x < x0 + lado + 6 && y > y0 - 6 && y < y0 + lado + 6) this.arbol(g, x, y, R, col, lejos, i);
-    pon(.06);
+    this.textura(g, x0, y0, lado, lado, lejos ? 60 : 6);
+    this.casas(g, S, x0, y0, lado, lejos);
+    for (const [x, y, R, col, i] of S.arboles) if (x > x0 - 7 && x < x0 + lado + 7 && y > y0 - 7 && y < y0 + lado + 7) this.arbol(g, x, y, R, col, lejos, i);
+  },
+  // Lo pequeño: hierba y flores en el prado, piedras en la tierra y rizos de papel en el agua.
+  detalles(g, S, x0, y0, lado) {
+    const { M, r, tipo: T } = S, f = v => Math.max(1, Math.min(M - 2, Math.floor(v + r)));
+    for (let j = f(y0 - 1); j <= f(y0 + lado + 1); j++) for (let i = f(x0 - 1); i <= f(x0 + lado + 1); i++) {
+      const z = this.azar(i, j), q = j * M + i, t = T[q]; if (z > .16 || T[q - M] !== t || T[q - 1] !== t || T[q + 1] !== t) continue; const x = i - r + .5, y = j - r + .85;
+      if (t === 5) { if (z < .022) Arte.pinta(g, z < .011 ? 'flor0' : 'flor1', x, y, .55); else if (z < .11) Arte.pinta(g, 'hierba', x, y, .7 + z * 2.5); }
+      else if ((t === 1 || t === 4) && z < .035) { g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + .1, y - .06, .42, .2, 0, 0, 7); g.fill(); Arte.pinta(g, 'piedra', x, y, .6 + z * 9); }
+      else if (t === 0) { g.fillStyle = '#d6f1fb'; const a = x - .5, b = y - .5; g.fillRect(a, b, .55, .11); g.fillRect(a + .45, b - .11, .4, .11); g.fillRect(a + .8, b, .3, .11); }
+    }
   },
   // Fondo de los combates, con las mismas piezas del mapa.
   escena(cv, w, h, d) {
-    cv.width = w * d; cv.height = h * d; const g = cv.getContext('2d'), u = w / 22, H = h / u, hz = H * .34; g.setTransform(d * u, 0, 0, d * u, 0, 0); g.lineJoin = g.lineCap = 'round';
-    const cielo = g.createLinearGradient(0, 0, 0, hz); cielo.addColorStop(0, '#8fd0d8'); cielo.addColorStop(1, '#fbe6b4'); g.fillStyle = cielo; g.fillRect(0, 0, 22, H);
-    for (const [k, col, a] of [[2.6, '#a9bf86', .7], [1.3, '#86a85a', 1.7]]) { g.beginPath(); g.moveTo(-1, H); for (let x = -1; x <= 23; x += .5) g.lineTo(x, hz - k + Math.sin(x * .45 + a * 3) * .7 + Math.sin(x * .21 + a) * .8); g.lineTo(23, H); g.closePath(); g.fillStyle = col; g.fill(); g.strokeStyle = TINTA; g.lineWidth = .1; g.stroke(); }
-    g.fillStyle = PALETA.prado; g.fillRect(0, hz, 22, H); g.beginPath(); g.moveTo(0, hz); g.lineTo(22, hz); g.stroke();
-    for (let i = 0; i < 15; i++) this.arbol(g, i * 1.6 - .3, hz - .3 + Math.random() * .5, 1 + Math.random() * .7, PALETA.copas[Math.random() * 3 | 0]);
-    this.textura(g, 0, 0, 22, H, 9);
-    for (const [x, y, R] of [[15.2, H * .5 + .1, 6], [6.6, H * .93, 6.8]]) {
-      g.fillStyle = '#74903c'; g.beginPath(); g.ellipse(x + .2, y + .35, R, R * .27, 0, 0, 7); g.fill(); g.strokeStyle = TINTA; g.lineWidth = .12; g.stroke();
-      g.fillStyle = '#c3d97c'; g.beginPath(); g.ellipse(x, y, R, R * .27, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + .5, y + .1, R * .55, R * .13, 0, 0, 7); g.fill();
+    cv.width = w * d; cv.height = h * d; const g = cv.getContext('2d'), u = w / 22, H = h / u, hz = Math.round(H * .34); g.setTransform(d * u, 0, 0, d * u, 0, 0); g.lineJoin = g.lineCap = 'round'; const e = .03, P = PALETA, tono = (l, i, j, k = 1) => { const a = this.azar(i + 3, j + 5); return this.rgb(l[a < .5 ? 0 : a < .76 ? 1 : 2], k); };
+    g.fillStyle = '#7cc6ea'; g.fillRect(0, 0, 22, H);
+    for (const [x, y, k] of [[3.6, hz - 4.6, 1], [17.5, hz - 6.4, 1.25], [11, hz - 8.6, .7]]) for (const [o, col] of [[.16, '#3a6a8a30'], [0, '#fff6e4']]) { g.fillStyle = col; for (const [a, b, l, m] of [[-2.6, 0, 5.2, 1], [-1.8, -.8, 3.4, 1], [-.8, -1.5, 1.7, 1]]) g.fillRect(x + a * k + o, y + b * k + o * 1.5, l * k, m * k); } // nubes recortadas
+    for (const [alto, l, a] of [[3.4, [[150, 206, 160], [150, 206, 160], [150, 206, 160]], .7], [1.8, P.monte, 1.7]]) for (let x = 0; x < 22; x++) { const y = hz - Math.round((alto + Math.sin(x * .45 + a * 3) * 1 + Math.sin(x * .21 + a) * .9) * 2) / 2; g.fillStyle = tono(l, x, 1); g.fillRect(x, y, 1 + e, H); g.fillStyle = P.papel; g.fillRect(x, y, 1 + e, .09); } // montes a escalones
+    for (let i = 0; i < 12; i++) this.arbol(g, i * 2 + this.azar(i, 2) * .8 - .4, hz - .9, 1.1 + this.azar(i, 4) * .7, P.copas[this.azar(i, 7) * 3.4 | 0]);
+    for (let y = hz; y < H; y++) for (let x = 0; x < 22; x++) { g.fillStyle = tono(P.prado, x >> 1, y >> 1); g.fillRect(x, y, 1 + e, 1 + e); }
+    g.fillStyle = P.papel; g.fillRect(0, hz, 22, .1); g.fillStyle = '#5a34180f'; for (let x = 0; x < 22; x++) g.fillRect(x, hz, .04, H); for (let y = hz; y < H; y++) g.fillRect(0, y, 22, .04);
+    for (let i = 0; i < 9; i++) { const x = Math.floor(this.azar(i, 21) * 21), y = hz + 1 + Math.floor(this.azar(i, 22) * (H - hz - 2)); g.fillStyle = SOMBRA; g.fillRect(x + .2, y + .3, 2, 1.4); g.fillStyle = this.onda(g, .5, 0, y + .9); g.fillRect(x, y + .9, 2, .5); g.fillStyle = tono(P.prado, i, 3, 1.05); g.fillRect(x, y, 2, .9); g.strokeStyle = P.papel; g.lineWidth = .08; g.strokeRect(x + .04, y + .04, 1.92, .86); } // bloques sueltos
+    this.textura(g, 0, 0, 22, H, 7);
+    for (const [x, y, R] of [[15.2, H * .5 + .1, 6], [6.6, H * .93, 6.8]]) { // peanas: dos planchas redondas a escalones
+      const plancha = (R, y, alto, col) => { const A = .5, n = Math.ceil(R / A), k = i => Math.round(Math.sqrt(Math.max(0, 1 - ((i + .5) * A / R) ** 2)) * R * .27 / .25) * .25, sitio = v => { for (let i = -n; i < n; i++) if (k(i) > 0) v(x + i * A, k(i), k(i - 1), k(i + 1), i); };
+        g.fillStyle = SOMBRA; sitio((a, b) => g.fillRect(a + .5, y - b + alto + .3, A, 2 * b)); sitio((a, b) => { g.fillStyle = this.onda(g, alto, 0, y + b); g.fillRect(a, y + b, A + e, alto); });
+        sitio((a, b, c, f, i) => { g.fillStyle = tono(col, i >> 1, 9); g.fillRect(a, y - b, A + e, 2 * b); }); g.fillStyle = P.papel; sitio((a, b, c, f) => { g.fillRect(a, y - b, A + e, .08); g.fillRect(a, y + b - .1, A + e, .1); if (c < b) for (const v of [-b, c]) g.fillRect(a, y + v, .08, b - c); if (f < b) for (const v of [-b, f]) g.fillRect(a + A - .08, y + v, .08, b - f); }); };
+      plancha(R, y + .5, .55, P.senda); plancha(R * .84, y, .5, P.prado); g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + .4, y + .1, R * .5, R * .12, 0, 0, 7); g.fill();
     }
-    for (let i = 0; i < 46; i++) { const y = hz + 2 + (H - hz) * i / 46, x = Math.random() * 22; if (Math.hypot(x - 15.2, (y - H * .5) * 3.5) > 6.6 && Math.hypot(x - 6.6, (y - H * .93) * 3.5) > 7.4) this.brizna(g, x, y, Math.random(), 0); }
+    for (let i = 0; i < 26; i++) { const y = hz + 1.6 + (H - hz) * i / 26, x = this.azar(i, 31) * 22; if (Math.hypot(x - 15.2, (y - H * .5) * 3.2) > 7.4 && Math.hypot(x - 6.6, (y - H * .93) * 3.2) > 8.2) i % 5 ? this.brizna(g, x, y, this.azar(i, 32), 0) : Arte.pinta(g, 'flor' + i % 2, x, y, .7); }
   },
   // Caja de cartón, de algo más de un metro para que se vea de lejos.
   caja(g, x, y, k, t, oro) {
     const b = Math.abs(Math.sin(t / 420 + x)) * .12, q = (col, ...p) => { g.beginPath(); p.forEach(([a, c], i) => i ? g.lineTo(a, c) : g.moveTo(a, c)); g.closePath(); g.fillStyle = col; g.fill(); }, o = t / 1400 % 1;
     g.save(); g.translate(x, y); g.scale(k, k); g.lineJoin = 'round'; g.strokeStyle = (oro ? '#ffd84a' : '#fff4dc'); g.lineWidth = .14; g.globalAlpha = 1 - o; g.beginPath(); g.ellipse(.15, 0, .9 + o * 1.3, .4 + o * .6, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
-    g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(.25, .02, 1.05, .32, 0, 0, 7); g.fill(); g.translate(0, -b); g.strokeStyle = TINTA; g.lineWidth = .1;
+    g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(.25, .02, 1.05, .32, 0, 0, 7); g.fill(); g.translate(0, -b); g.strokeStyle = '#8a5a34'; g.lineWidth = .1;
     if (Arte.pinta(g, oro ? 'oro' : 'caja', .07, .06, 1.8)) return g.restore();
     q((oro ? '#ffc928' : '#d39a5b'), [-.75, -.95], [.4, -.95], [.4, 0], [-.75, 0]); g.stroke(); q((oro ? '#d18e12' : '#a8703a'), [.4, -.95], [.9, -1.28], [.9, -.35], [.4, 0]); g.stroke(); q((oro ? '#ffe58a' : '#e9bb80'), [-.75, -.95], [-.25, -1.28], [.9, -1.28], [.4, -.95]); g.stroke();
     q((oro ? '#e0533a' : '#f6e3b8'), [-.28, -.95], [.22, -1.28], [.44, -1.28], [-.06, -.95]); q((oro ? '#e0533a' : '#f6e3b8'), [-.28, -.95], [-.06, -.95], [-.06, -.6], [-.28, -.6]); g.strokeStyle = (oro ? '#9a6208' : '#8a5628'); g.beginPath(); g.moveTo(-.6, -.2); g.lineTo(-.3, -.2); g.stroke(); g.restore();
