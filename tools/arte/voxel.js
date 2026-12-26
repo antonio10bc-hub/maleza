@@ -49,7 +49,7 @@ export default function taller(THREE) {
   function foto(M, { w, h, px, gira = 0, baja = .4, cx = w / 2, cy = h / 2, oculta, zonas }) {
     const E = 3, W = w * E, Hh = h * E, esc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-cx / px, (w - cx) / px, cy / px, -(h - cy) / px, -200, 400), G = new THREE.Group(); gl.setSize(W, Hh, false);
     cam.position.set(0, Math.sin(baja) * 60, Math.cos(baja) * 60); cam.lookAt(0, 0, 0); sol.position.set(-30, 56, 46); relleno.position.copy(cam.position); esc.add(sol, sol.target, cielo, relleno, relleno.target, G); fino.value = +!!M.fino; G.rotation.y = gira;
-    const m = new THREE.Mesh(malla(M), zonas ? zona : papel); G.add(m); for (const q of M.partes || []) { const g = new THREE.Mesh(malla(q.M).translate(0, -q.y, 0), m.material); g.position.y = q.y; g.rotation.x = q.giro; G.add(g); } G.children.forEach(q => { q.castShadow = q.receiveShadow = true; }); if (oculta) { const t = new THREE.Mesh(malla(oculta), tapa); t.renderOrder = -1; G.add(t); }
+    const m = new THREE.Mesh(malla(M), zonas ? zona : papel); G.add(m); for (const q of M.partes || []) { const g = new THREE.Mesh(malla(q.M).translate(0, -q.y, 0), m.material); g.position.set(q.x || 0, q.y, 0); if (q.z) g.rotation.z = q.giro; else g.rotation.x = q.giro; G.add(g); } G.children.forEach(q => { q.castShadow = q.receiveShadow = true; }); if (oculta) { const t = new THREE.Mesh(malla(oculta), tapa); t.renderOrder = -1; G.add(t); }
     gl.render(esc, cam); G.children.forEach(q => q.geometry.dispose());
     let k = gl.domElement; const o = document.createElement('canvas'); o.width = w; o.height = h; const g = o.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(k, 0, 0, w, h); return o;
   }

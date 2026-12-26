@@ -1,54 +1,47 @@
 // MODELOS de Maleza en vóxeles. x a la derecha, y arriba, z hacia quien mira.
+// Todo va con la misma regla que los exploradores: pocas cajas grandes y lisas, las justas para reconocer la silueta.
 import taller, { claro } from './voxel.js';
-const OJO = 0x2b1b17, KRAFT = 0xd39a5b;
+const OJO = 0x2b1b17, KRAFT = 0xdba566;
 export default function modelos(THREE) {
-  const { Modelo, foto, azar } = taller(THREE), nuevo = () => new Modelo(), vario = (c, k = .12) => (x, y, z) => claro(c, 1 + (azar(x, y, z) - .6) * k), S = {};
+  const { Modelo, foto } = taller(THREE), fina = () => { const M = new Modelo(); M.fino = true; return M; }, S = {};
+  const bloque = (M, w, y0, y1, h, c, x = 0, z = 0) => M.caja(x - w, y0, z - h, x + w - 1, y1, z + h - 1, c); // caja centrada en (x, z), de medio ancho w y medio fondo h
+  const plancha = (M, x, y, giro, f) => { const L = fina(); f(L); (M.partes ||= []).push({ M: L, x, y, giro, z: 1 }); return M; }; // pieza girada en el plano del dibujo, alrededor de (x, y)
 
   /* ---------- Mapa ---------- */
-  const copa = (cols, R, alto, sem) => { const M = nuevo().forma(R + 1, (x, y, z) => { // bola achatada con bultos por pisos
-    const n = azar(x >> 1, (y >> 1) + sem, z >> 1) * .16; return (x * x + z * z) / (R * R) + (y > 0 ? y * y / (alto * alto) : y * y / 9) + n > 1.02 ? null : cols[Math.min(cols.length - 1, Math.floor(azar(x + sem, y, z) * 1.5 + (y / alto) * 1.6))] ?? cols[0]; }); return M.caja(-1, -8, 0, 1, -3, 2, 0x8a5a34); };
-  const abeto = (cols, R) => { const M = nuevo().caja(-1, -7, -1, 1, -3, 1, 0x8a5a34); [[R, -2], [R - 1, -1], [R - 2, 1], [R - 3, 3], [R - 4, 5], [R - 6, 7]].forEach(([r, y], i) => { for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) for (let q = 0; q < 2; q++) if (Math.abs(x) + Math.abs(z) < r * 1.72) M.pon(x, y + q, z, cols[(i + (azar(x, y, z) > .8 ? 1 : 0)) % cols.length]); }); return M; };
-  const A = { w: 424, h: 424, baja: .92, cy: 212 };
-  S.arbol0 = [copa([0x3d8a42, 0x4c9c48, 0x5bad50, 0x6cbb58], 7, 7, 3), { ...A, px: 27 }];
-  S.arbol1 = [copa([0x6fa838, 0x80ba42, 0x93c84c, 0xa6d45c], 7, 6, 11), { ...A, px: 27 }];
-  S.arbol2 = [abeto([0x2a7a68, 0x338c74, 0x3f9d80], 8), { ...A, px: 24 }];
-  S.arbol3 = [copa([0xcf7a2c, 0xe08e35, 0xeea343, 0xf5b956], 7, 7, 23), { ...A, px: 27 }];
-  const hebras = (n, R, alto, cols, sem) => { const M = nuevo(); for (let i = 0; i < n; i++) { const x = Math.round((azar(i, sem) - .5) * 2 * R), z = Math.round((azar(i, sem + 1) - .5) * R), h = Math.round(alto * (.45 + azar(i, sem + 2) * .55) * (1 - Math.abs(x) / (R * 2.2))), d = Math.sign(x) * (Math.abs(x) > R * .4); for (let y = 0; y < h; y++) M.pon(x + (y > h * .6 ? d : 0), y, z, cols[y > h * .66 ? 2 : y > h * .3 ? 1 : 0]); } return M; };
-  const V = [0x4f8a33, 0x68a53c, 0x8cc64f];
-  S.hierba = [hebras(13, 4, 6, V, 5), { w: 260, h: 260, px: 18, baja: .55, gira: .3 }];
-  S.mata = [hebras(34, 6, 11, [0x3f7d34, 0x5b9c3a, 0x86c04a], 9), { w: 400, h: 400, px: 19, baja: .35, gira: .3, cy: 300 }];
-  const flor = (p, c) => nuevo().caja(0, 0, 0, 0, 5, 0, 0x5b9c3a).caja(1, 2, 0, 2, 2, 0, 0x7cb946).caja(-2, 1, 0, -1, 1, 0, 0x7cb946).caja(-1, 6, 0, 1, 10, 0, p).caja(-2, 7, 0, 2, 9, 0, p).quita(-1, 10, 0).quita(1, 10, 0).quita(-1, 6, 0).quita(1, 6, 0).pon(0, 6, 0, p).pon(0, 10, 0, p).caja(0, 8, 1, 0, 8, 1, c).pon(1, 8, 0, c).pon(-1, 8, 0, c).pon(0, 7, 0, c).pon(0, 9, 0, c);
-  S.flor0 = [flor(0xfff6e2, 0xf5b83c), { w: 260, h: 320, px: 20, baja: .4, gira: .35, cy: 260 }]; S.flor1 = [flor(0xf9c83a, 0xd9742c), { w: 260, h: 320, px: 20, baja: .4, gira: .35, cy: 260 }];
-  const roca = (a, b, c, col, sem) => nuevo().forma(9, (x, y, z) => y < 0 ? null : (x / a) ** 2 + (y / b) ** 2 + (z / c) ** 2 + azar(x >> 1, y + sem, z >> 1) * .22 > 1.05 ? null : claro(col, 1 + (azar(x, y, z) - .6) * .14));
-  S.piedra = [roca(5, 4, 4, 0xb9aea2, 2), { w: 300, h: 260, px: 20, baja: .7, gira: .4, cy: 160 }];
-  { const M = nuevo(), R = 0xe0533f, O = 0xb93c30; // tienda: dos aguas por escalones, con la puerta abierta
-    for (let y = 0; y < 10; y++) { const r = 9 - y; for (let z = -6; z <= 6; z++) for (const s of [-1, 1]) { M.pon(s * r, y, z, s < 0 ? claro(R, 1 + (z + 6 & 3 ? 0 : .1)) : claro(R, z + 6 & 3 ? .97 : 1.07)); if (r) M.pon(s * (r - 1), y, z, O); } }
-    for (let y = 0; y < 9; y++) for (let x = -(8 - y); x <= 8 - y; x++) { M.pon(x, y, 5, Math.abs(x) <= 3 - y * .42 ? 0x4a231f : 0xf07a5c); M.pon(x, y, -6, O); } for (let y = 0; y < 8; y++) if (3 - y * .42 >= 0) M.pon(Math.round(3 - y * .42) + 1, y, 6, 0xffd9b0).pon(-Math.round(3 - y * .42) - 1, y, 6, 0xffd9b0);
-    M.caja(0, 10, -7, 0, 10, 7, 0xf6d9a4).caja(-11, 0, 6, -10, 0, 6, 0x9a6638).caja(10, 0, 6, 11, 0, 6, 0x9a6638); S.tienda = [M, { w: 560, h: 480, px: 20, baja: .5, gira: .42, cy: 330 }]; }
-  for (const f of [0, 1]) { const M = nuevo(); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, x = Math.round(Math.cos(a) * 6), z = Math.round(Math.sin(a) * 6); M.caja(x - 1, 0, z - 1, x, 1, z, claro(0xa9a097, 1 + (azar(i) - .5) * .25)); }
-    M.caja(-4, 0, -1, 4, 1, 0, 0x7d4d2b).caja(-1, 1, -4, 0, 2, 4, 0x94602f); const L = f ? [[3, 3, 0], [3, 3, 0], [3, 3, 0], [3, 2, 0], [2, 2, 0], [2, 1, 1], [1, 1, 1], [1, 0, 1], [0, 0, 1]] : [[3, 3, 0], [3, 3, 0], [3, 2, 0], [3, 2, -1], [2, 2, -1], [2, 1, -1], [1, 1, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1]];
-    L.forEach(([a, b, d], y) => { for (let x = -a; x <= a; x++) for (let z = -b; z <= b; z++) if (Math.abs(x) + Math.abs(z) <= a + 1) M.pon(x + d, y + 2, z, y > 6 ? 0xf0652b : Math.abs(x) >= a && a > 1 ? 0xef6a2a : y < 4 && z >= b - 0 && Math.abs(x) < a - 1 ? 0xfff0a8 : 0xffb52e); }); M.pon(f ? -3 : 4, f ? 8 : 9, 0, 0xf7922c); S['fuego' + f] = [M, { w: 420, h: 480, px: 21, baja: .5, gira: .3, cy: 330, brillo: 1 }]; }
-  const caja = (c, cinta, onda) => { const M = nuevo().caja(-6, 0, -4, 6, 8, 4, (x, y, z) => y === 8 ? claro(c, 1.12) : c); for (const v of M.v.values()) if (v[1] === 0 || v[1] === 8) v[4] = 3; // paredes a rayas, como el cartón ondulado
-    M.caja(-1, 8, -4, 1, 8, 4, cinta).caja(-1, 6, 4, 1, 7, 4, cinta).caja(-1, 6, -4, 1, 7, -4, cinta).caja(-5, 1, 4, -3, 1, 4, claro(c, .62)).caja(3, 2, 4, 3, 4, 4, claro(c, .7)).caja(5, 2, 4, 5, 4, 4, claro(c, .7)); return M; };
-  const CK = caja(KRAFT, 0xf7e6bf, .93), CO = caja(0xfcc52c, 0xe0533a, .94); S.caja = [CK, { w: 420, h: 380, px: 20, baja: .52, gira: .5, cy: 270 }]; S.oro = [CO, S.caja[1]];
+  const A = { w: 424, h: 424, px: 11.5, baja: .5, gira: .5, cy: 210 }, tronco = () => bloque(fina(), 3, -17, -9, 3, 0x8a5a36);
+  const arbol = (a, b, c) => bloque(bloque(bloque(tronco(), 12, -9, 2, 12, a), 9, 3, 9, 9, b), 5, 10, 14, 5, c); // tronco y tres copas
+  S.arbol0 = [arbol(0x4fae52, 0x63c15f, 0x86d873), A];
+  S.arbol1 = [bloque(bloque(tronco(), 12, -9, 7, 11, 0x8fcb4a), 7, 8, 13, 7, 0xa8dc5e, -2, -1).caja(6, -6, 6, 12, 1, 13, 0xa8dc5e), A];
+  S.arbol2 = [bloque(bloque(bloque(tronco(), 12, -11, -4, 12, 0x2f8f78), 8, -3, 5, 8, 0x3da488), 4, 6, 15, 4, 0x55ba9b), A];
+  S.arbol3 = [arbol(0xe58a35, 0xf0a045, 0xf9bd62), A];
+  const V = [0x5fae45, 0x7cc452, 0x98d866];
+  S.hierba = [bloque(bloque(bloque(fina(), 2, 0, 9, 2, V[1]), 2, 0, 5, 2, V[0], -5, 1), 2, 0, 6, 2, V[2], 5, 1), { w: 260, h: 260, px: 11, baja: .5, gira: .4 }];
+  S.mata = [bloque(bloque(bloque(bloque(fina(), 3, 0, 17, 3, V[1]), 3, 0, 11, 3, V[0], -7, 1), 3, 0, 13, 3, V[2], 7, 0), 3, 0, 6, 2, V[2], 1, 6), { w: 400, h: 400, px: 13, baja: .35, gira: .4, cy: 300 }];
+  const flor = (p, c) => bloque(bloque(bloque(bloque(fina(), 1, 0, 9, 1, V[0]), 2, 2, 3, 1, V[1], 3), 5, 10, 17, 2, p), 2, 12, 15, 1, c, 0, 3);
+  S.flor0 = [flor(0xfff6e2, 0xf5b83c), { w: 260, h: 320, px: 12, baja: .4, gira: .4, cy: 260 }]; S.flor1 = [flor(0xffcf4a, 0xe08434), S.flor0[1]];
+  S.piedra = [bloque(bloque(fina(), 9, 0, 6, 7, 0xd0c6ba), 5, 7, 10, 4, 0xded5ca, -2, -1).caja(9, 0, 0, 13, 3, 6, 0xc2b7aa), { w: 340, h: 260, px: 11, baja: .6, gira: .45, cy: 160 }];
+  { const M = fina(), R = 0xf0604a, H = 21, g = .66, L = 25; // tienda: dos planchas apoyadas, oscura por dentro
+    for (let y = 0; y < H - 2; y++) bloque(M, Math.max(1, Math.round((H - y) * Math.tan(g)) - 2), y, y, 1, 0x5a2b25, 0, 4);
+    for (const s of [-1, 1]) plancha(M, 0, H, s * g, T => T.caja(-1, H - L, -13, 0, H, 12, s < 0 ? R : claro(R, 1.08)).caja(-1, H - L, -13, 0, H - L + 3, 12, 0xfff3d6).caja(s < 0 ? 1 : -2, H - L + 1, -12, s < 0 ? 1 : -2, H - 2, 11, 0x5a2b25));
+    bloque(M, 13, 1, 1, 12, 0x5a2b25); bloque(M, 2, H - 1, H + 1, 14, 0xfff3d6); S.tienda = [M, { w: 560, h: 480, px: 11, baja: .5, gira: .5, cy: 330 }]; }
+  for (const f of [0, 1]) { const M = fina(); for (const [x, z] of [[-10, 0], [-5, 9], [5, 9], [10, 0], [5, -9], [-5, -9]]) bloque(M, 3, 0, 3, 3, 0xc8beb3, x, z); bloque(bloque(M, 8, 0, 3, 2, 0x8a5a36), 2, 1, 4, 7, 0x9d6a42); // seis piedras, dos leños y tres llamas
+    bloque(bloque(bloque(M, 5, 5, f ? 13 : 11, 5, 0xff8a3c), 3, f ? 14 : 12, f ? 18 : 19, 3, 0xffb23e, f ? 1 : -1), 3, 5, 9, 1, 0xffe48a, 0, 6); bloque(M, 1, f ? 21 : 22, f ? 22 : 23, 1, 0xffcf6e, f ? -3 : 3); S['fuego' + f] = [M, { w: 420, h: 480, px: 12, baja: .5, gira: .4, cy: 330 }]; }
+  const caja = (c, cinta) => bloque(fina(), 11, 0, 14, 8, c).caja(-3, 15, -8, 2, 15, 8, cinta).caja(-3, 10, 8, 2, 14, 8, cinta).caja(-3, 10, -9, 2, 15, -9, cinta); // caja lisa con su cinta
+  const CK = caja(KRAFT, 0xfff0cc), CO = caja(0xffcb3d, 0xf0604a); S.caja = [CK, { w: 420, h: 380, px: 12, baja: .5, gira: .5, cy: 270 }]; S.oro = [CO, S.caja[1]];
 
   /* ---------- Fichas ---------- */
-  const F = {}, TONO = [0xb0a79f, 0x4aa3e2, 0xa573dc, 0xfac338, 0xec5a48], O = { w: 640, h: 640, baja: .3, gira: -.32 };
-  const cara = (M, y, z, s = 3) => M.caja(-s, y, z, -s, y + 1, z, OJO).caja(s, y, z, s, y + 1, z, OJO).caja(-1, y - 2, z, 1, y - 2, z, OJO).pon(-2, y - 1, z, OJO).pon(2, y - 1, z, OJO);
+  const F = {}, TONO = [0xc4bab0, 0x4f9fe8, 0xb78af0, 0xffcf4e, 0xff6b57], O = { w: 640, h: 640, baja: .28, gira: -.36 };
+  const cara = (M, y, z) => { for (const x of [-6, 3]) M.caja(x, y, z, x + 2, y + 4, z, OJO).pon(x + 2, y + 4, z, 0xffffff); return M.caja(-2, y - 4, z, 1, y - 4, z, 0xa8452f); }; // la misma de los exploradores
   TONO.forEach((c, i) => { const k = i + 1;
-    { const P = [[4, 7], [5, 6], [6, 4], [7, 2], [7, 0], [7, -2], [6, -4], [5, -5], [4, -6]], M = nuevo(); // gema: ocho lados, más gorda en el centro
-      for (let z = -4; z <= 4; z++) for (let y = -7; y <= 7; y++) { const e = Math.max(0, Math.abs(z) - 1), a = y > 4 ? 8 - (y - 4) : y < -3 ? 8 + (y + 3) * 1 : 8, r = Math.round(a - e); for (let x = -r; x <= r; x++) if (Math.abs(y) + e < 9) { const l = z > 1 ? (y - x) / 15 : 0; M.pon(x, y, z, claro(c, l > .5 ? 1.42 : l > .12 ? 1.18 : l < -.45 ? .74 : l < -.15 ? .88 : 1)); } }
-      const top = (x, y) => { for (let z = 5; z > -5; z--) if (M.hay(x, y, z)) return z; return 1; }; for (const [x, y] of [[-3, 1], [-3, 0], [3, 1], [3, 0], [-1, -2], [0, -2], [1, -2], [-2, -1], [2, -1]]) M.pon(x, y, top(x, y), OJO); F['piedra' + k] = [M, { ...O, px: 33 }]; }
-    { const M = nuevo().caja(-6, -8, -1, 6, 8, 0, claro(c, 1.38), 4); for (let q = 0; q < 4; q++) for (let r = 0; r < 4 - q; r++) M.quita(6 - r, 8 - q, 0).quita(6 - r, 8 - q, -1); // esquina doblada
-      for (let q = 0; q < 4; q++) for (let r = 0; r <= q; r++) M.pon(3 + r, 8 - q, 1, claro(c, .86)); for (const [y, a, b] of [[6, -4, 0], [4, -4, 1], [-5, -4, 4], [-7, -4, 1]]) M.caja(a, y, 0, b, y, 0, claro(c, .84)); cara(M, 0, 0); F['papel' + k] = [M, { ...O, px: 33 }]; }
-    { const M = nuevo().filas(['g...........g', 'gg.........gg', 'gg.........gg', 'ggg.......ggg', '.gg.......gg.', '.ggg.....ggg.', '..gg.....gg..', '..ggg...ggg..', '...ggg.ggg...', '....ggggg....', '.....ggg.....'].map(l => l), { g: 0xdfe3e6 }, -1, 0); // hojas
-      const N = nuevo(); for (const [x, y, z, q] of M.v.values()) N.pon(x, y + 1, z, x < 0 ? q : claro(q, .86)); N.forma(5, (x, y, z) => (x * x + y * y) / 19 + z * z / 7 > 1 ? null : claro(c, y - x > 3 ? 1.25 : 1)); for (const s of [-1, 1]) for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) { const d = Math.hypot(x, y); if (d < 4.4 && d > 2.1) N.caja(s * 5 + x, y - 6, -1, s * 5 + x, y - 6, 1, claro(c, y - x * s > 3 ? 1.2 : y < -2 ? .84 : 1)); }
-      const top = (x, y) => { for (let z = 5; z > -5; z--) if (N.hay(x, y, z)) return z; return 2; }; for (const [x, y] of [[-2, 1], [-2, 0], [2, 1], [2, 0], [-1, -2], [0, -2], [1, -2]]) N.pon(x, y, top(x, y), OJO); F['tijera' + k] = [N, { ...O, px: 26, cy: 350 }]; } });
-  F.caja = [CK, { w: 640, h: 640, px: 31, baja: .5, gira: .5, cy: 430 }]; F.oro = [CO, F.caja[1]];
-  { const M = nuevo(); for (let y = 3; y < 13; y++) for (const s of [-1, 1]) M.caja(s * (y >> 1) + (s < 0 ? -2 : 0), y, s < 0 ? -1 : 0, s * (y >> 1) + (s < 0 ? 0 : 2), y, s < 0 ? -1 : 0, s < 0 ? 0x4a8fdc : 0xe0533f); for (let x = -6; x <= 6; x++) for (let y = -6; y <= 6; y++) { const d = Math.hypot(x, y); if (d < 6.5) M.caja(x, y, -1, x, y, d > 4.9 ? 2 : 1, d > 4.9 ? 0xf0a92a : 0xffd04a, d > 4.9 ? 3 : 0); } M.filas(['..#..', '..#..', '#####', '.###.', '.#.#.'], { '#': 0xfff3c0 }, 2, 2); const N = nuevo(); for (const [x, y, z, c] of M.v.values()) N.pon(x, y, z, c, z < 1 && y < 3 ? 3 : 0); F.medalla = [N, { w: 640, h: 640, px: 29, baja: .3, gira: -.3, cy: 400 }]; }
+    F['piedra' + k] = [cara(bloque(bloque(bloque(fina(), 13, -9, 8, 7, c), 9, -13, 12, 6, claro(c, .94)), 10, -7, 6, 9, claro(c, 1.12)), -1, 9), { ...O, px: 17 }];
+    F['papel' + k] = [cara(fina().caja(-10, -14, -2, 9, 7, 1, claro(c, 1.42)).caja(-10, 8, -2, 3, 14, 1, claro(c, 1.42)).caja(4, 8, -1, 9, 13, 0, c).caja(-7, -11, 2, 1, -10, 2, c).caja(-7, 9, 2, 0, 10, 2, c), -1, 2), { ...O, px: 17 }];
+    { const M = fina(), T = claro(c, .9); for (const s of [-1, 1]) plancha(M, 0, 0, s * .42, L => { const z = s < 0 ? -2 : 1; L.caja(-3, 3, z, 2, 25, z + 1, s < 0 ? 0xf4f6f8 : 0xdfe5ea); for (const [a, b, d, e] of [[-6, -9, 5, -6], [-6, -20, 5, -17], [-6, -16, -4, -10], [3, -16, 5, -10]]) L.caja(a, b, -2, d, e, 1, T); }); // dos hojas cruzadas con sus aros
+      F['tijera' + k] = [cara(bloque(M, 9, -7, 7, 4, c), 0, 4), { ...O, px: 13.5, cy: 345 }]; } });
+  F.caja = [CK, { w: 640, h: 640, px: 19, baja: .5, gira: .5, cy: 430 }]; F.oro = [CO, F.caja[1]];
+  { const M = fina(); for (const s of [-1, 1]) plancha(M, 0, 4, s * -.42, L => L.caja(-4, 4, s < 0 ? -3 : -2, 3, 24, s < 0 ? -3 : -2, s < 0 ? 0x4f9fe8 : 0xff6b57)); // cinta de dos colores, disco de tres cajas y estrella en cruz
+    bloque(bloque(bloque(M, 11, -7, 6, 2, 0xf2ae34), 7, -11, 10, 2, 0xf2ae34), 8, -8, 7, 3, 0xffd04a).caja(-6, -2, 3, 5, 1, 3, 0xfff3c0).caja(-2, -6, 3, 1, 5, 3, 0xfff3c0); F.medalla = [M, { w: 640, h: 640, px: 16, baja: .28, gira: -.36, cy: 400 }]; }
 
   /* ---------- Exploradores: muñecos de pocas cajas grandes, como los de Sports Roulette. La cabeza (16 × 15 × 15, el 40 % de la altura) tiene el origen en la barbilla y el eje en x = -.5 ---------- */
-  const fina = () => { const M = nuevo(); M.fino = true; return M; };
   const PIEL = 0xfbc89a, ROJA = 0xe04f3e, PELO = [0x7a4526, 0xa5622f, 0x3a2418, 0xec7c2e], BLANCO = 0xfff6e6, ORO = 0xf7c23c;
   const lados = f => { for (const s of [-1, 1]) f((M, a, y0, z0, b, y1, z1, c, m) => s < 0 ? M.caja(a, y0, z0, b, y1, z1, c, m) : M.caja(-1 - b, y0, z0, -1 - a, y1, z1, c, m), s); }; // lo mismo a izquierda y derecha
   const cabeza = M => { M.caja(-8, 0, -7, 7, 14, 7, PIEL, 2); for (const x of [-5, 2]) M.caja(x, 5, 8, x + 2, 8, 8, OJO).pon(x + 2, 8, 8, 0xffffff); return M.caja(-2, 2, 8, 1, 2, 8, 0xa8452f); }; // dos ojos con brillo y la boca
