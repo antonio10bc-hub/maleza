@@ -123,6 +123,7 @@ const Pintor = {
   arbol(g, x, y, R, col, lejos, i = Math.max(0, PALETA.copas.indexOf(col))) { // i: cuál de los cuatro dibujos
     const f = x + y, n = 7 + (R | 0);
     g.fillStyle = SOMBRA; g.beginPath(); g.ellipse(x + R * .3, y + R * .42, R, R * .9, 0, 0, 7); g.fill();
+    if (!lejos) { this.arbolCarton(g, x, y, R, col); return; }
     if (Arte.pinta(g, 'arbol' + i, x, y, R * 2.16, .5, .5)) return;
     if (lejos) { g.beginPath(); g.arc(x, y, R, 0, 7); } else this.copa(g, x, y, R, f, n);
     g.fillStyle = this.rgb(col, .72); g.fill(); g.strokeStyle = TINTA; g.lineWidth = lejos ? .22 : .13; g.stroke();
@@ -132,6 +133,20 @@ const Pintor = {
     g.strokeStyle = this.rgb(col, .5); g.lineWidth = .09; g.beginPath(); // hojas
     for (let i = 0; i < 3 + R; i++) { const a = f * 3 + i * 2.4, d = R * (.25 + .5 * this.azar(i, f)), u = x + Math.cos(a) * d, v = y + Math.sin(a) * d; g.moveTo(u - .18, v); g.quadraticCurveTo(u, v + .2, u + .18, v); } g.stroke();
     g.fillStyle = '#fffbe08c'; g.beginPath(); g.ellipse(x - R * .42, y - R * .48, R * .11, R * .07, -.7, 0, 7); g.fill();
+  },
+  // Árbol de cartón: bloques en isométrico con tres caras (luz arriba a la izquierda) y canto de tinta.
+  arbolCarton(g, x, y, R, col) {
+    const a = R * .42, b = R * .24, H = R * .5, cub = [];
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) if (!(k === 2 && (i || j)) && !(k === 1 && i && !j)) cub.push([i, j, k]);
+    cub.sort((p, q) => (p[0] + p[1] + p[2]) - (q[0] + q[1] + q[2]));
+    const poly = (pts, fill) => { g.beginPath(); pts.forEach(([u, v], n) => n ? g.lineTo(u, v) : g.moveTo(u, v)); g.closePath(); g.fillStyle = fill; g.fill(); g.stroke(); };
+    g.lineJoin = 'round'; g.strokeStyle = TINTA; g.lineWidth = R * .05;
+    for (const [i, j, k] of cub) {
+      const bx = x + (i - j) * a, by = y + (i + j - 1) * b - k * H, v = (this.azar(i + k * 3 + x, j + y) - .5) * .12, c = this.rgb(col, 1 + v);
+      poly([[bx, by - H - b], [bx + a, by - H], [bx, by + b - H], [bx - a, by - H]], this.rgb(col, 1.22 + v));
+      poly([[bx - a, by - H], [bx, by + b - H], [bx, by + b], [bx - a, by]], c);
+      poly([[bx, by + b - H], [bx + a, by - H], [bx + a, by], [bx, by + b]], this.rgb(col, .72 + v));
+    }
   },
   // Tejado a dos aguas: cumbrera por el centro, faldón claro hacia la luz y oscuro al otro lado.
   casa(g, e, col, lejos) {
@@ -190,6 +205,7 @@ const Pintor = {
       }
     }
     if (foto) mancha('arbol', P.monte, '#3a5a2c', '#7ea055');
+    if (foto && !lejos) { const p = this.contorno(S, 'prado', x0, y0, lado); g.save(); g.clip(p, 'evenodd'); g.strokeStyle = 'rgba(120,80,30,.14)'; g.lineWidth = .12; g.beginPath(); for (let u = x0 - lado; u < x0 + lado; u += .5) { g.moveTo(u, y0); g.lineTo(u + lado, y0 + lado); } g.stroke(); g.restore(); }   // ondulado de cartón en el prado
     for (const [a, l] of m.caminos) if (a < 0 && ver(l)) { this.traza(g, [l], false); for (const [col, w] of [[TINTA, 2.3], ['#c9eef0', 2], [P.agua, 1.5]]) { g.strokeStyle = col; g.lineWidth = w; g.stroke(); } }
     for (const a of m.agua) if (a.some(l => ver(l))) { this.traza(g, a); g.fillStyle = P.agua; g.fill('evenodd'); orilla(() => g.stroke(), () => g.clip('evenodd')); }
     if (foto) { const p = this.contorno(S, 'agua', x0, y0, lado); g.fillStyle = P.agua; g.fill(p, 'evenodd'); orilla(() => g.stroke(p), () => g.clip(p, 'evenodd')); }
