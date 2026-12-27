@@ -23,7 +23,7 @@ Tres piezas iguales de la reserva se fusionan en una del nivel siguiente (`fusio
 
 ## Jugar en grupo
 
-Hasta 20 móviles en una sala. Se entra con el QR, el enlace o el código de 5 letras y números. La clave del cifrado sale de ese código (PBKDF2, en `red.js`): es cómoda de dictar, pero mucho más débil que una clave larga.
+Hasta 30 móviles en una sala. Se entra con el QR, el enlace o el código de 5 letras y números. La clave del cifrado sale de ese código (PBKDF2, en `red.js`): es cómoda de dictar, pero mucho más débil que una clave larga.
 - `red.js`: la red de Pique (MQTT, servidores públicos gratuitos) con todo cifrado (AES-GCM): por ahí viajan posiciones. No quitar el cifrado.
 - `sala.js`: reglas (`Reglas`, sin pantalla ni red) y sala (`Sala`): el anfitrión tiene el estado y lo difunde; si calla unos 9 s, sigue otro. Las acciones van numeradas y se repiten hasta que constan. Tiempos arriba: `ENFRIA`, `REVANCHA`, `T_RETO`, `T_TURNO`.
 - `grupo.js`: portada, vestíbulo, los demás en el mapa, retos y ranking.

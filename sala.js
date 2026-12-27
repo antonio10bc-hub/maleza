@@ -1,14 +1,16 @@
 'use strict';
 // SALA. Reparto como en Pique: el anfitrión tiene el estado y lo difunde; los demás le mandan lo que hacen.
 // Si calla, sigue el siguiente con la última copia (sube term). Aquí no hay pantallas: van en grupo.js.
-const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 20, PROTO = 5;
+const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 30, PROTO = 5;
 const TREGUA = 180; // al empezar, segundos sin poder retar a nadie. En partidas de menos de 10 minutos, el 30 % del tiempo
 // COLORES: pasteles para las tarjetas de jugador (sala, retar, ranking y final). VIVOS: los mismos, para la camiseta y la chincheta.
 const COLORES = ['#f49189', '#8fb8ee', '#bea0e6', '#98d694', '#f2a5cc', '#f8d872', '#86d3cd', '#c9a27e', '#c6e27a', '#f8ae76',
-  '#ffc4b5', '#a9def5', '#9fa3ea', '#b5ecd0', '#ec8fe0', '#cf8a98', '#b9bd7c', '#c3c7cc', '#8d8a96', '#f4efe4'];
+  '#ffc4b5', '#a9def5', '#9fa3ea', '#b5ecd0', '#ec8fe0', '#cf8a98', '#b9bd7c', '#c3c7cc', '#8d8a96', '#f4efe4',
+  '#ff7f6e', '#6f8fd8', '#b784a7', '#d9f2a0', '#ffd6e8', '#e0bc4f', '#6fb5c4', '#b58c7a', '#7fbf8a', '#ded0fb'];
 const VIVOS = ['#d9482b', '#2f7fd1', '#8a4fc9', '#2e9c5a', '#e0679f', '#e8b21c', '#1f9c9c', '#7a5238', '#9ccc3a', '#e8792b',
-  '#ff9f87', '#5fc0ef', '#3a3fae', '#6fd6a5', '#c41fae', '#8e1f3b', '#7c8030', '#8a929c', '#34323c', '#f1ece0'];
-const NOM_COLOR = ['Rojo', 'Azul', 'Morado', 'Verde', 'Rosa', 'Amarillo', 'Turquesa', 'Marrón', 'Lima', 'Naranja', 'Salmón', 'Celeste', 'Añil', 'Menta', 'Fucsia', 'Granate', 'Oliva', 'Gris', 'Negro', 'Blanco'];
+  '#ff9f87', '#5fc0ef', '#3a3fae', '#6fd6a5', '#c41fae', '#8e1f3b', '#7c8030', '#8a929c', '#34323c', '#f1ece0',
+  '#f4443c', '#23468f', '#6d2a5c', '#c9e84a', '#ffb3d4', '#a87f00', '#0e5a6b', '#4a2a1c', '#14532d', '#b9a2f5'];
+const NOM_COLOR = ['Rojo', 'Azul', 'Morado', 'Verde', 'Rosa', 'Amarillo', 'Turquesa', 'Marrón', 'Lima', 'Naranja', 'Salmón', 'Celeste', 'Añil', 'Menta', 'Fucsia', 'Granate', 'Oliva', 'Gris', 'Negro', 'Blanco', 'Coral', 'Cobalto', 'Ciruela', 'Pistacho', 'Chicle', 'Mostaza', 'Petróleo', 'Chocolate', 'Bosque', 'Lavanda'];
 const PIELES = ['#fde0cb', '#f6c5a0', '#e0a677', '#c28658', '#99633f', '#75492f'];
 const PELOS = ['Corto', 'Melena', 'Rizado', 'Coletas']; // mismo orden que arte/explorador.webp
 const GORROS = ['Sin nada', 'Paja', 'Gorra', 'Vaquero', 'Lana', 'Boina', 'Safari', 'Pescador', 'Flores', 'Pañuelo', 'Casco', 'Mago', 'Oso']; // mismo orden que arte/sombreros.webp
@@ -129,7 +131,7 @@ const Reglas = {
   },
 };
 // Bots: los mueve el anfitrión y juegan con las mismas reglas que una persona (Reglas.opera).
-const BOTS = ['Lucía', 'Marcos', 'Nuria', 'Bruno', 'Vera', 'Hugo', 'Alma', 'Teo', 'Iris', 'Leo', 'Carla', 'Dani', 'Emma', 'Gael', 'Julia', 'Lola', 'Mateo', 'Noa', 'Pablo', 'Sara'];
+const BOTS = ['Lucía', 'Marcos', 'Nuria', 'Bruno', 'Vera', 'Hugo', 'Alma', 'Teo', 'Iris', 'Leo', 'Carla', 'Dani', 'Emma', 'Gael', 'Julia', 'Lola', 'Mateo', 'Noa', 'Pablo', 'Sara', 'Adrián', 'Berta', 'Ciro', 'Elsa', 'Fabio', 'Inés', 'Jon', 'Lara', 'Max', 'Olivia'];
 const Bots = {
   m: new Map(),
   tic(r, dt, mundo, pos) { // pos: Map con el sitio de cada uno. Devuelve si alguno ha hecho algo.

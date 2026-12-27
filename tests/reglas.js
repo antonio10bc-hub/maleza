@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm');const A=require('assert');const R=__dirname+'/../';
 const x=vm.createContext({console,Math});vm.runInContext(fs.readFileSync(R+'piezas.js','utf8')+fs.readFileSync(R+'sala.js','utf8').split('const Sala = ')[0]+';globalThis.X={Reglas,T_VER,T_TURNO,ENFRIA,elegible,TREGUA,Bots}',x);
 const {Reglas:L}=x.X;const id=i=>'j'+String(i).padStart(11,'0');const mundo={cuantas:12,sitios:(n)=>Array.from({length:n},()=>({x:Math.random()*100,y:Math.random()*100}))};
-let r=L.nueva();for(let i=0;i<20;i++)A(L.entra(r,id(i),'Ana'));A(!L.entra(r,id(20),'x'));A.equal(new Set(r.jug.map(j=>j.n)).size,20);A.equal(new Set(r.jug.map(j=>j.c)).size,20);r.jug.length=10;
+let r=L.nueva();for(let i=0;i<30;i++)A(L.entra(r,id(i),'Ana'));A(!L.entra(r,id(30),'x'));A.equal(new Set(r.jug.map(j=>j.n)).size,30);A.equal(new Set(r.jug.map(j=>j.c)).size,30);r.jug.length=10;
 A(L.empieza(r,mundo,[]));A.equal(r.cajas.length,30);const [a,b,c]=r.jug;
 let k=r.cajas[0];L.opera(r,a,{k:'coge',i:k.i});L.opera(r,b,{k:'coge',i:k.i});A(a.ult&&!b.ult,'dos a la vez: solo uno');A.equal(r.cajas.length,29);
 L.opera(r,a,{k:'coge',i:r.cajas[0].i});A.equal(r.cajas.length,29,'enfriamiento');for(let i=0;i<110;i++)L.tic(r,.2,mundo,[]);L.opera(r,a,{k:'coge',i:r.cajas[0].i});A(a.enf>0);
