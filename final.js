@@ -69,8 +69,8 @@ const Final = (() => {
     requestAnimationFrame(baila);
   }
   function pie() {
-    if (!v?.pie) return; const h = `${S.host ? '<button class="ok" id="oOtra">Otra partida</button>' : '<p class="centro">El anfitrión puede empezar otra.</p>'}<button id="oSal">Salir de la sala</button>`; $('fPie').hidden = false;
-    if (v.h === h) return; v.h = h; $('fPie').innerHTML = h; if ($('oOtra')) $('oOtra').onclick = Sala.otra; seguro('oSal', salir);
+    if (!v?.pie) return; const h = `${S.host ? '<button class="ok" id="oOtra">Otra partida</button>' : '<p class="centro">El anfitrión puede empezar otra.</p>'}<div class="dos"><button class="inv" id="oCom">Compartir</button><button id="oSal">Salir de la sala</button></div>`; $('fPie').hidden = false;
+    if (v.h === h) return; v.h = h; $('fPie').innerHTML = h; if ($('oOtra')) $('oOtra').onclick = Sala.otra; const y = v; y.postal ||= Postal.pinta(y.datosPostal).catch(() => null); $('oCom').onclick = async () => { const b = await y.postal; if (!b) return void ($('oCom').textContent = 'No se ha podido'); if (await Postal.manda(b) === 'guardada' && $('oCom')) $('oCom').textContent = 'Imagen guardada'; }; seguro('oSal', salir);
   }
   function empieza(r) {
     para(); const l = puesto(r.jug), g = l[0].ch ? l.filter(j => j.ch === l[0].ch && j.de === l[0].de) : [], datos = curiosos(l), min = Math.max(1, Math.round(r.hecho / 60));
@@ -78,9 +78,9 @@ const Final = (() => {
     const F = $('final'); F.className = l.length > 6 ? 'muchos' : ''; F.hidden = false;
     F.innerHTML = `<div class="fEsc" id="fFin"><b>¡Partida acabada!</b></div>
       <div class="fEsc" id="fCta" hidden><h2>Así ha ido</h2><div class="fNums">${cuentas.map(([n, a, b]) => `<div class="fNum"><b>${n}</b><span>${n === 1 ? a : b}</span></div>`).join('')}</div></div>
-      <div id="fClas" hidden><div id="fRueda"><h2 id="fTit" aria-live="polite">Clasificación</h2>${l.map((j, i) => { const f = filaPuesto(j, i, l); if (g.includes(j)) f.h = `<canvas width="280" height="300" data-j="${j.id}" aria-hidden="true"></canvas>` + f.h.replace(' (tú)</b>', '</b>'); return `<div class="sitio" data-n="${lugar(l, j)}">${gente(r, [{ ...f, on: true }])}</div>`; }).join('')}
-      ${datos.length ? `<div id="fExtra" hidden><h2>Lo más destacado</h2>${datos.map(d => `<div class="dato"><span><small>${d.t}</small><b>${esc(d.n)}</b></span><em>${d.d}</em></div>`).join('')}</div>` : ''}</div><div class="pie" id="fPie" hidden></div></div>`;
-    v = { t0: performance.now() - r.tras * 1000, i: 0, pie: false, h: '' }; v.q = guion(l, g, datos, cuentas); v.reloj = setInterval(paso, 50); paso(); baila();
+      <div id="fClas" hidden><div id="fRueda"><h2 id="fTit" aria-live="polite">Clasificación</h2>${l.map((j, i) => { const f = filaPuesto(j, i, l); if (g.includes(j)) f.h = `<canvas width="280" height="300" data-j="${j.id}" aria-hidden="true"></canvas>` + f.h.replace(' (tú)</b>', '</b>').replace(/<cara-yo.*?<\/cara-yo>/, ''); return `<div class="sitio" data-n="${lugar(l, j)}">${gente(r, [{ ...f, on: true }])}</div>`; }).join('')}
+      ${datos.length ? `<div id="fExtra" hidden><h2>Lo más destacado</h2>${datos.map(d => `<div class="dato"><span><small>${d.t}</small><b>${rico(d.n, l)}</b></span><em>${d.d}</em></div>`).join('')}</div>` : ''}</div><div class="pie" id="fPie" hidden></div></div>`;
+    v = { t0: performance.now() - r.tras * 1000, i: 0, pie: false, h: '', datosPostal: structuredClone({ l, g, datos }) }; v.q = guion(l, g, datos, cuentas); v.reloj = setInterval(paso, 50); paso(); baila();
   }
   function paso() {
     const t = (performance.now() - v.t0) / 1000;

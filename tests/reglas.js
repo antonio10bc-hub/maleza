@@ -32,3 +32,10 @@ console.log('reglas bien; de 300 combates',gana,'directos y',emp,'con desempate'
   L.empieza(q,mundo,[]);L.opera(q,v,{k:'av',c:8});A.equal(v.c,7,'en partida no se cambia');console.log('aspecto bien');
 }
 {const q=L.nueva();L.entra(q,id(0),'A');q.dura=2;L.empieza(q,mundo,[]);A.equal(q.tregua,36,'partida corta, tregua corta')}
+{ // caritas: solo combatiendo, valores válidos y sin ametrallar
+  const q=L.nueva();L.entra(q,id(0),'A');L.entra(q,id(1),'B');q.dura=30;L.empieza(q,mundo,[]);while(q.tregua>0)L.tic(q,1,mundo,[]);const [u,v]=q.jug;
+  L.opera(q,u,{k:'cara',i:1});L.opera(q,u,{k:'reto',a:v.id});const d=q.duelos[0];L.opera(q,u,{k:'cara',i:1});A(!d.c?.[0],'retando aún no');L.opera(q,v,{k:'resp',si:true});
+  L.opera(q,u,{k:'cara',i:9});L.opera(q,u,{k:'cara',i:'x'});A(!d.c?.[0]);L.opera(q,u,{k:'cara',i:2});const n=d.c[0].n;A.equal(d.c[0].i,2);L.opera(q,u,{k:'cara',i:3});A.equal(d.c[0].n,n,'demasiado seguidas');
+  L.tic(q,1,mundo,[]);L.opera(q,u,{k:'cara',i:3});A.equal(d.c[0].i,3);L.opera(q,v,{k:'cara',i:0});A.equal(d.c[1].i,0);
+  const c=JSON.parse(JSON.stringify(L.publica(q)));A(L.sano(c));c.duelos[0].c[1].i=7;A(!L.sano(c),'carita que no existe');console.log('caritas bien');
+}

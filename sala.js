@@ -1,7 +1,7 @@
 'use strict';
 // SALA. Reparto como en Pique: el anfitrión tiene el estado y lo difunde; los demás le mandan lo que hacen.
 // Si calla, sigue el siguiente con la última copia (sube term). Aquí no hay pantallas: van en grupo.js.
-const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 30, PROTO = 5;
+const ENFRIA = 20, REVANCHA = 180, T_RETO = 15, T_TURNO = 10, T_VER = 3.7, MAX_JUG = 30, PROTO = 6, CARAS = 4;
 const TREGUA = 180; // al empezar, segundos sin poder retar a nadie. En partidas de menos de 10 minutos, el 30 % del tiempo
 // COLORES: pasteles para las tarjetas de jugador (sala, retar, ranking y final). VIVOS: los mismos, para la camiseta y la chincheta.
 const COLORES = ['#f49189', '#8fb8ee', '#bea0e6', '#98d694', '#f2a5cc', '#f8d872', '#86d3cd', '#c9a27e', '#c6e27a', '#f8ae76',
@@ -117,6 +117,7 @@ const Reglas = {
       if (!o.si || yo === 0) return this.no(d, yo === 0 ? 'cancela' : 'rechaza');
       if (yo === 1) { const de = id => this.jug(r, id).seis.slice().sort((a, b) => nivelDe(b) - nivelDe(a) || a.localeCompare(b)).map(p => ({ p, f: 0 })); d.p = [de(d.a), de(d.b)]; if (!d.p[0].length || !d.p[1].length) return this.no(d, 'ocupado'); d.fase = 'juego'; d.t = T_TURNO + 4; }
     } else if (o.k === 'saca' && d.fase === 'juego') { if (d.e[yo] == null && d.p[yo][o.x] && !d.p[yo][o.x].f) { d.e[yo] = o.x; if (d.e.every(v => v != null)) this.resuelve(d); } }
+    else if (o.k === 'cara') { const c = d.c ||= [null, null]; if (d.fase !== 'reto' && Number.isInteger(o.i) && o.i >= 0 && o.i < CARAS && !(c[yo] && r.hecho - c[yo].h < .7)) c[yo] = { n: r.n++, i: o.i, h: r.hecho }; }
     else if (o.k === 'rinde' && d.fase !== 'reto') this.fin(r, d, yo ? d.a : d.b, 'rinde');
   },
   // Copia para los demás: sin desvelar qué ha elegido cada uno.
@@ -126,7 +127,7 @@ const Reglas = {
     const num = Number.isFinite, pz = p => /^(piedra|papel|tijera)[1-5]$/.test(p), id = t => /^j[a-z0-9]{11}$/.test(t), xy = k => k && num(k.i) && num(k.x) && num(k.y);
     if (!r || !num(r.term) || !num(r.rev) || !num(r.queda) || !num(r.dura) || !num(r.tregua) || !num(r.vz) || !num(r.hecho) || !num(r.cmb) || !num(r.tras) || !['sala', 'juego', 'fin'].includes(r.fase) || !Array.isArray(r.jug) || r.jug.length > MAX_JUG || !Array.isArray(r.cajas) || !r.cajas.every(xy) || !Array.isArray(r.pend) || !Array.isArray(r.duelos) || r.oro && !(xy(r.oro) && num(r.oro.queda))) return false;
     for (const j of r.jug) { if (!id(j.id) || !COLORES[j.c] || !PIELES[j.pi] || !PELOS[j.pe] || !GORROS[j.so] || !j.pz || !Object.entries(j.pz).every(([p, n]) => pz(p) && num(n)) || !Array.isArray(j.seis) || !j.seis.every(pz) || !num(j.ch) || !num(j.de) || !num(j.enf) || !num(j.op) || !j.ban || !j.st || !['caj', 'oro', 'fus', 'ret', 'rac', 'top', 'm'].every(k => num(j.st[k])) || j.ult && !pz(j.ult.p)) return false; j.n = this.nombre(j.n); }
-    for (const d of r.duelos) { if (!num(d.i) || !num(d.t) || !num(d.ronda) || !Array.isArray(d.p) || d.p.length !== 2 || !d.p.every(l => Array.isArray(l) && l.every(x => pz(x?.p)))) return false; d.e ||= [null, null]; }
+    for (const d of r.duelos) { if (!num(d.i) || !num(d.t) || !num(d.ronda) || !Array.isArray(d.p) || d.p.length !== 2 || !d.p.every(l => Array.isArray(l) && l.every(x => pz(x?.p))) || d.c && !(Array.isArray(d.c) && d.c.length === 2 && d.c.every(q => !q || num(q.n) && num(q.h) && Number.isInteger(q.i) && q.i >= 0 && q.i < CARAS))) return false; d.e ||= [null, null]; }
     return true;
   },
 };

@@ -46,7 +46,24 @@ const Arte = {
   persona(g, q, paso, x, y, w, grande) { const k = this.viste(q, grande), a = k.width / 3, h = w * 620 / 440; g.imageSmoothingQuality = 'high'; g.drawImage(k, paso * a, 0, a, k.height, x - w / 2, y - h * .98, w, h); },
   gorro(i, y) { return this.tinta('sombreros', (i - 1) % 4 * 440, ((i - 1) / 4 | 0) * 360, 440, 300, 220, 150, y); },
   cara(pe, y) { return this.tinta('explorador', 50, pe * 620 + 70, 350, 280, 225, 180, { ...y, pe }); },
+  // La cabeza de cada uno, para ponerla junto a su nombre: <cara-yo a="camiseta,piel,peinado,sombrero">. Se hacen de una en una, para no parar el juego con la sala llena.
+  cabezas: new Map(), cola: [],
+  cabeza(id, f) {
+    const k = this.cabezas.get(id); if (k) return f(k);
+    if (this.cola.push([id, f]) > 1) return;
+    const sigue = () => {
+      if (!this.hojas.explorador) return void (this.cola = []); const [id, f] = this.cola[0];
+      let k = this.cabezas.get(id);
+      if (!k) { const [c, pi, pe, so] = id.split(',').map(Number); if (this.cabezas.size > 90) this.cabezas.clear(); k = document.createElement('canvas'); k.width = k.height = 96; const g = k.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(this.viste({ c, pi, pe, so }), 13, 2, 194, 194, 0, 0, 96, 96); this.cabezas.set(id, k); }
+      f(k); this.cola.shift(); if (this.cola.length) setTimeout(sigue, 8);
+    };
+    this.listo.then(() => setTimeout(sigue));
+  },
   img: (n, alt = '') => `<img src="arte/${n}.webp" alt="${alt}" width="240" height="240" draggable="false">`,
 };
 Arte.listo = Promise.all(['mapa', 'sombreros-m', 'sombreros', 'explorador-m'].map(n => Arte.trae(n))).then(() => Arte.trae('explorador')).catch(e => console.warn('Sin dibujos:', e)); // el mapa espera a esto para pintarse
 addEventListener('load', () => { for (const n of ['caja', 'oro', 'medalla', ...['piedra', 'papel', 'tijera'].flatMap(t => [1, 2, 3, 4, 5].map(k => t + k))]) { const i = new Image(); i.src = `arte/${n}.webp`; i.decode().catch(() => {}); Arte.sueltas.push(i); } }); // que no parpadeen la primera vez
+customElements.define('cara-yo', class extends HTMLElement {
+  connectedCallback() { const k = document.createElement('canvas'); k.width = k.height = 96; this.setAttribute('aria-hidden', 'true'); this.replaceChildren(k); Arte.cabeza(this.getAttribute('a'), q => k.getContext('2d').drawImage(q, 0, 0)); }
+});
+const cab = j => `<cara-yo a="${j.c},${j.pi},${j.pe},${j.so}"></cara-yo>`;

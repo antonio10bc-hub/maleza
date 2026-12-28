@@ -22,12 +22,19 @@ function hoja(n, html, ata) {
 const alTocar = (a, f) => $('hojaIn').querySelectorAll(`[data-${a}]`).forEach(b => b.onclick = () => f(b.dataset[a], b));
 const seguro = (id, f) => { const b = $(id); if (b) b.onclick = () => { if (b.dataset.si) return f(); b.dataset.si = 1; b.classList.add('peligro'); b.textContent = '¿Seguro? Toca otra vez'; }; };
 
+// Un texto con la cabeza de cada persona delante de su nombre
+function rico(t, l) {
+  const q = [...l].sort((a, b) => b.n.length - a.n.length); if (!q.length) return esc(t);
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${q.map(j => j.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
+  return t.split(re).map((x, i) => i % 2 ? `<span class="quien">${cab(q.find(j => j.n === x))}${esc(x)}</span>` : esc(x)).join('');
+}
+
 /* ---------- Entrar ---------- */
 function portada() {
   abre(`<div class="arri"><button id="pInfo" class="ico" aria-label="Cómo se juega">${I_INFO}</button><button id="pAj" class="ico aj" aria-label="Ajustes">${$('bAjustes').innerHTML}</button></div><div class="marca"><h2 class="logo">Maleza</h2><p>Busca cajas andando y rétate con los demás.</p></div>
     <div class="papel"><form class="tarj" id="fCrea"><label>Escribe tu nombre${conLapiz(`<input id="uNom" maxlength="14" autocomplete="nickname" spellcheck="false" placeholder="Explorador" value="${esc(S.nombre)}">`)}</label><button class="ok">Crear sala</button></form>
     <form class="tarj" id="fUne"><label for="uEnl">¿Te han pasado un código?</label><div class="con"><input id="uEnl" class="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button class="inv">Entrar</button></div></form>
-    <p class="nota" id="uMal" role="alert"></p><button class="suelto" id="pSolo">Prefiero jugar solo</button></div>`); $('hoja').className = 'port';
+    <p class="nota" id="uMal" role="alert"></p><button class="suelto" id="pSolo">Prefiero jugar solo</button></div>`); $('hoja').className = 'port'; recarga();
   const con = f => e => { e.preventDefault(); const n = $('uNom').value.trim(), mal = n ? f(n) : 'Escribe tu nombre.'; if (mal) { $('uMal').textContent = mal; $(n ? 'uEnl' : 'uNom').focus(); } };
   $('pAj').onclick = () => ajustes(portada); $('pInfo').onclick = ayuda; $('uEnl').oninput = e => { e.target.value = limpiaClave(e.target.value); };
   $('pSolo').onclick = () => { cierra(); if (!G.piezas) inicio(); else if (!G.mapas.length) listaMapas(); };
@@ -79,7 +86,7 @@ function estado() {
   if (!Sala.ocupada()) { I.piezas = { ...y.pz }; I.seis = [...y.seis]; }
   oro = r.oro;
   if (oro && oro.i !== oroVisto) { oroVisto = oro.i; avisa('¡Caja dorada para el primero que llegue!', 5000); navigator.vibrate?.([80, 60, 80, 60, 200]); suena('oro'); }
-  if (r.noti && r.noti.n !== notiVista) { notiVista = r.noti.n; if (faseVista === 'juego' && !r.noti.id.includes(S.id)) avisa(r.noti.t, 4500); }
+  if (r.noti && r.noti.n !== notiVista) { notiVista = r.noti.n; if (faseVista === 'juego' && !r.noti.id.includes(S.id)) avisa(r.noti.t, 4500, rico(r.noti.t, r.jug)); }
   if (r.fase !== faseVista) {
     const antes = faseVista; faseVista = r.fase; creando = false; cierraModal();
     if (r.fase === 'juego') { cierra(); entero = false; tregua = r.tregua > 0; pos = 0; cajaVista = y.ult?.n ?? 0; avisado = 0; r.mando ? ponCasa() : ponGPS(); if (antes === 'sala') { avisa(`¡A por las cajas! Se podrá retar en ${mmss(r.tregua)}.`, 5000); suena('empieza'); navigator.vibrate?.(200); } }
@@ -91,7 +98,7 @@ function estado() {
 // Hojas que se refrescan solas
 function vivas_() {
   const r = S.sala; if (!S.ok || !r || pulsado) return;
-  if (r.fase === 'sala') { if (!creando) vestibulo(); else if (hojaDe === 'invita') hojaInvita(); }
+  if (r.fase === 'sala') { if (!creando) { vestibulo(); if (nuevaV) recarga(); } else if (hojaDe === 'invita') hojaInvita(); }
   else if (r.fase === 'fin') Final.pie();
   else if (hojaDe === 'ranking') ranking(); else if (hojaDe === 'retar') retar(); else if (hojaDe === 'sala') hojaSala();
 }
@@ -157,7 +164,7 @@ const conBoton = j => S.host && j.id !== S.id ? `<button data-echa="${j.id}" ari
 // Sacar a alguien siempre pide confirmarlo en una ventana aparte, también si es un bot
 const ataEcha = () => alTocar('echa', id => {
   const j = Reglas.jug(S.sala, id); if (!j) return;
-  modal(`<div role="alertdialog" aria-labelledby="mTit"><div class="cuerpo"><h2 id="mTit">¿Sacar a ${esc(j.n)}?</h2><p>${S.sala.fase === 'juego' ? 'Perderá sus piezas y sus chapas.' : j.bot ? 'Podrás añadir otro bot después.' : 'Tendrá que volver a entrar con el código.'}</p><div class="pie"><button class="ok" id="mNo">No, que se quede</button><button class="peligro" id="mSi">Sí, sacar</button></div></div></div>`);
+  modal(`<div role="alertdialog" aria-labelledby="mTit"><div class="cuerpo"><h2 id="mTit">¿Sacar a ${cab(j)}${esc(j.n)}?</h2><p>${S.sala.fase === 'juego' ? 'Perderá sus piezas y sus chapas.' : j.bot ? 'Podrás añadir otro bot después.' : 'Tendrá que volver a entrar con el código.'}</p><div class="pie"><button class="ok" id="mNo">No, que se quede</button><button class="peligro" id="mSi">Sí, sacar</button></div></div></div>`);
   $('mNo').onclick = cierraModal; $('mSi').onclick = () => { cierraModal(); Sala.echa(id); };
 });
 const modal = h => { $('modal').innerHTML = h; $('modal').hidden = false; }, cierraModal = () => { $('modal').hidden = true; $('modal').innerHTML = ''; perso = null; };
@@ -173,7 +180,7 @@ function vestibulo() {
   const r = S.sala, h = S.host, an = Reglas.jug(r, S.hostId), op = (k, l) => `<div class="fichas">${l.map(([v, t]) => `<button data-${k}="${v}" class="${r[k] === v ? 'act' : ''}" ${h ? '' : 'disabled'}>${t}</button>`).join('')}</div>`;
   const falta = !r.mapa ? 'Elige un mapa' : cargado !== r.mapa ? 'Preparando el mapa…' : '', sin = r.jug.filter(j => !j.bot && j.on && j.l !== r.mapa).length, nz = S.mapa?.zonas?.length || 0, otro = ![15, 30].includes(r.dura); qr();
   const marca = j => j.id === S.hostId ? 'Anfitrión' : j.bot ? 'Bot' : !j.on ? 'Sin red' : r.mapa && j.l !== r.mapa ? 'Cargando' : '';
-  const fila = j => `<li class="${j.id === S.id ? 'yo' : ''} ${j.on ? '' : 'off'} ${j.id === S.id && !yoVisto ? 'nuevo' : ''}" style="${tinte(j)}">${j.id === S.id ? `<button id="lNom" aria-label="Cambiar tu personaje, ${esc(j.n)}"><span>${esc(j.n)}</span><i>${LAPIZ}</i></button>${yoVisto ? '' : '<b class="pista" aria-hidden="true">¡Toca y cambia tu personaje!</b>'}` : `<span>${esc(j.n)}</span>`}${marca(j) ? `<em>${marca(j)}</em>` : ''}${h && j.id !== S.id ? `<button class="quita" data-echa="${j.id}" aria-label="Sacar a ${esc(j.n)}">✕</button>` : ''}</li>`;
+  const fila = j => `<li class="${j.id === S.id ? 'yo' : ''} ${j.on ? '' : 'off'} ${j.id === S.id && !yoVisto ? 'nuevo' : ''}" style="${tinte(j)}">${j.id === S.id ? `<button id="lNom" aria-label="Cambiar tu personaje, ${esc(j.n)}">${cab(j)}<span>${esc(j.n)}</span></button>${yoVisto ? '' : '<b class="pista" aria-hidden="true">¡Toca y cambia tu personaje!</b>'}` : `${cab(j)}<span>${esc(j.n)}</span>`}${marca(j) ? `<em>${marca(j)}</em>` : ''}${h && j.id !== S.id ? `<button class="quita" data-echa="${j.id}" aria-label="Sacar a ${esc(j.n)}">✕</button>` : ''}</li>`;
   hoja('vestibulo', `<div class="lobTop"><button id="lCod" aria-label="Código de la sala: toca para invitar"><small>Código</small><b>${S.clave}</b></button><h2>Maleza</h2><div class="arri"><button id="lInfo" class="ico" aria-label="Cómo se juega">${I_INFO}</button><button id="lAj" class="ico aj" aria-label="Ajustes">${$('bAjustes').innerHTML}</button></div></div>
     <div class="papel"><div class="tarj jugs"><div class="tit"><span>Jugadores</span><span>${r.jug.length} de ${MAX_JUG}</span></div><ul class="rueda">${r.jug.map(fila).join('')}</ul>
       <div class="acts"><button id="lInv" class="inv">Invitar</button>${h ? `<button id="lBot" ${r.jug.length >= MAX_JUG ? 'disabled' : ''}>Añadir bot</button>` : ''}</div></div>
@@ -228,21 +235,21 @@ function zonasSala(previo) {
 
 /* ---------- Hojas durante la partida ---------- */
 const PIE = '<div class="pie fijo"><button class="ok" id="cerrar">Volver al mapa</button></div>';
-const filaPuesto = (j, i, l) => ({ ...j, h: `<span class="pos">${lugar(l, j)}</span><span class="nom"><b>${esc(j.n)}${j.id === S.id ? ' (tú)' : ''}</b><small>${j.de} derrota${j.de === 1 ? '' : 's'}</small></span><span class="ch" aria-label="${j.ch} chapas">${j.ch}${MEDALLA}</span>` });
+const filaPuesto = (j, i, l) => ({ ...j, h: `<span class="pos">${lugar(l, j)}</span>${cab(j)}<span class="nom"><b>${esc(j.n)}${j.id === S.id ? ' (tú)' : ''}</b><small>${j.de} derrota${j.de === 1 ? '' : 's'}</small></span><span class="ch" aria-label="${j.ch} chapas">${j.ch}${MEDALLA}</span>` });
 function ranking() {
   const r = S.sala; hoja('ranking', `<div class="rueda"><div class="bloque"><h2>Ranking</h2><p class="mini1">Una chapa por combate ganado.</p>${gente(r, puesto(r.jug).map(filaPuesto))}</div></div>${PIE}`, () => $('cerrar').onclick = cierra);
 }
 function retar() {
   const r = S.sala, y = Sala.mio(), l = r.jug.filter(j => j.id !== S.id).map(j => {
     const p = S.pos.get(j.id), no = !j.on ? 'Sin conexión' : r.tregua > 0 ? 'Aún no se puede' : Reglas.de(r, j.id) ? 'Combatiendo' : y.ban[j.id] > 0 ? `Revancha en ${Math.ceil(y.ban[j.id] / 60)} min` : '';
-    return { ...j, h: `<span class="nom"><b>${esc(j.n)}</b><small>${no || (p ? `A unos ${Math.max(5, Math.round(dist(p, yo) / 5) * 5)} m` : 'Buscando su posición')}</small></span><button data-reta="${j.id}" ${no ? 'disabled' : ''}>Retar</button>` };
+    return { ...j, h: `${cab(j)}<span class="nom"><b>${esc(j.n)}</b><small>${no || (p ? `A unos ${Math.max(5, Math.round(dist(p, yo) / 5) * 5)} m` : 'Buscando su posición')}</small></span><button data-reta="${j.id}" ${no ? 'disabled' : ''}>Retar</button>` };
   });
   hoja('retar', `<div class="rueda"><div class="bloque"><h2>¿A quién retas?</h2><p class="mini1">${r.tregua > 0 ? `Se podrá retar en ${mmss(r.tregua)}. Busca cajas mientras.` : I.seis.length ? `Vas con ${I.seis.length} pieza${I.seis.length > 1 ? 's' : ''} en el equipo.` : 'Tu equipo está vacío: mete piezas antes.'}</p>${l.length ? gente(r, l) : '<p>Aún no hay nadie más en la sala.</p>'}</div></div>${PIE}`, () => {
     $('cerrar').onclick = cierra; alTocar('reta', id => { if (!I.seis.length) return; cierra(); Sala.haz({ k: 'reto', a: id }); });
   });
 }
 function hojaSala() {
-  const r = S.sala; hoja('sala', `<div class="rueda"><div class="bloque"><h2>Ajustes</h2>${mandosSonido()}</div><div class="bloque"><h2>Jugadores</h2>${gente(r, r.jug.map(j => ({ ...j, h: `<span class="nom"><b>${esc(j.n)}</b><small>${j.id === S.hostId ? 'Anfitrión' : j.bot ? 'Bot' : j.on ? 'Jugando' : 'Sin conexión'}</small></span>${conBoton(j)}` })))}</div><div class="bloque"><h2>Invitar</h2>${invita()}</div><div class="bloque"><div class="pie">${S.host ? '<button id="sFin">Terminar la partida</button>' : ''}<button id="sSal">Salir de la sala</button></div></div></div>${PIE}`, () => {
+  const r = S.sala; hoja('sala', `<div class="rueda"><div class="bloque"><h2>Ajustes</h2>${mandosSonido()}</div><div class="bloque"><h2>Jugadores</h2>${gente(r, r.jug.map(j => ({ ...j, h: `${cab(j)}<span class="nom"><b>${esc(j.n)}</b><small>${j.id === S.hostId ? 'Anfitrión' : j.bot ? 'Bot' : j.on ? 'Jugando' : 'Sin conexión'}</small></span>${conBoton(j)}` })))}</div><div class="bloque"><h2>Invitar</h2>${invita()}</div><div class="bloque"><div class="pie">${S.host ? '<button id="sFin">Terminar la partida</button>' : ''}<button id="sSal">Salir de la sala</button></div></div></div>${PIE}`, () => {
     $('cerrar').onclick = cierra; ataSonido(); $('comparte').onclick = comparte; ataEcha(); seguro('sFin', Sala.acaba); seguro('sSal', salir);
   });
 }
@@ -250,14 +257,14 @@ function hojaSala() {
 /* ---------- Retos y combates ---------- */
 const POR_QUE = { rechaza: 'no quiere combatir ahora.', tiempo: 'no ha contestado.', ocupado: 'no puede combatir ahora.', sale: 'se ha ido.', cancela: 'ha retirado el reto.' };
 function duelos() {
-  const r = S.sala, mios = r.duelos.filter(d => d.a === S.id || d.b === S.id), otro = d => Reglas.jug(r, d.a === S.id ? d.b : d.a)?.n || 'Tu rival';
+  const r = S.sala, mios = r.duelos.filter(d => d.a === S.id || d.b === S.id), riv = d => Reglas.jug(r, d.a === S.id ? d.b : d.a), otro = d => riv(d)?.n || 'Tu rival', con = d => riv(d) ? cab(riv(d)) + esc(otro(d)) : otro(d);
   for (const d of mios) if (d.fase === 'no' && d.i > noVisto) { noVisto = d.i; if (d.a === S.id ? d.m !== 'cancela' : d.m === 'cancela' || d.m === 'sale') avisa(`${otro(d)} ${POR_QUE[d.m] || ''}`, 4000); }
   const rt = r.fase === 'juego' && mios.find(d => d.fase === 'reto');
   if (!rt) { if (!$('reto').hidden) $('reto').hidden = true; retoVisto = 0; }
   else {
     if (retoVisto !== rt.i) {
       retoVisto = rt.i; const soy = rt.a === S.id; $('reto').hidden = false;
-      $('reto').innerHTML = soy ? `<b>Has retado a ${esc(otro(rt))}</b><p>Esperando respuesta… <span id="rT"></span></p><button id="rNo" style="width:100%">Cancelar</button>` : `<b>¡${esc(otro(rt))} te reta!</b><p>${I.seis.length ? `Vas con ${I.seis.length} pieza${I.seis.length > 1 ? 's' : ''}.` : 'Tu equipo está vacío.'} <span id="rT"></span></p><div class="dos"><button id="rNo">Ahora no</button><button class="ok" id="rSi" ${I.seis.length ? '' : 'disabled'}>Aceptar</button></div>`;
+      $('reto').innerHTML = soy ? `<b>Has retado a ${con(rt)}</b><p>Esperando respuesta… <span id="rT"></span></p><button id="rNo" style="width:100%">Cancelar</button>` : `<b>¡${con(rt)} te reta!</b><p>${I.seis.length ? `Vas con ${I.seis.length} pieza${I.seis.length > 1 ? 's' : ''}.` : 'Tu equipo está vacío.'} <span id="rT"></span></p><div class="dos"><button id="rNo">Ahora no</button><button class="ok" id="rSi" ${I.seis.length ? '' : 'disabled'}>Aceptar</button></div>`;
       const di = si => () => { $('reto').querySelectorAll('button').forEach(b => b.disabled = true); Sala.haz({ k: 'resp', si }); }; $('rNo').onclick = di(false); if ($('rSi')) $('rSi').onclick = di(true);
       if (!soy) { suena('reta'); navigator.vibrate?.([200, 100, 200, 100, 400]); }
     }
@@ -267,10 +274,11 @@ function duelos() {
   if (!d) { if (dv && !dv.anim && !dv.fin) cierraDuelo(); return; }
   const k = d.a === S.id ? 0 : 1, pone = l => l.map((x, i) => ({ p: x.p, fuera: !!x.f, i }));
   if (!dv) {
-    dv = { i: d.i, vis: 0, turno: 0, frase: '' }; cierra(); const nom = otro(d);
-    B = { mio: pone(d.p[k]), riv: pone(d.p[1 - k]), nombre: nom, saca: x => { if (!ocupado && !x.fuera) { ocupado = true; Sala.haz({ k: 'saca', x: x.i }); duelos(); } }, deja: e => { const b = e.currentTarget; if (b.dataset.si) return Sala.haz({ k: 'rinde' }); b.dataset.si = 1; b.classList.add('peligro'); b.textContent = '¿Seguro? Perderás el combate'; } };
+    dv = { i: d.i, vis: 0, turno: 0, frase: '', c: d.c?.map(q => q?.n) || [] }; cierra(); const nom = otro(d);
+    B = { mio: pone(d.p[k]), riv: pone(d.p[1 - k]), nombre: nom, j: riv(d), cara: mandaCara, saca: x => { if (!ocupado && !x.fuera) { ocupado = true; Sala.haz({ k: 'saca', x: x.i }); duelos(); } }, deja: e => { const b = e.currentTarget; if (b.dataset.si) return Sala.haz({ k: 'rinde' }); b.dataset.si = 1; b.classList.add('peligro'); b.textContent = '¿Seguro? Perderás el combate'; } };
     campo();
   }
+  d.c?.forEach((q, i) => { if (q && q.n !== dv.c[i]) { dv.c[i] = q.n; sacaCara(q.i, i === k); } });
   if (dv.anim || dv.fin) return;
   if (d.j && dv.vis < d.ronda && (d.fase === 'ver' || d.fase === 'fin' && !d.m)) {
     dv.vis = d.ronda; dv.anim = ocupado = true; $('cuenta').hidden = true; const este = dv;
@@ -290,10 +298,17 @@ function duelos() {
     $('acciones').innerHTML = `<div class="ancho premioChapa">${g ? MEDALLA : ''}</div><button id="deja" class="ok ancho">Volver al mapa</button>`; $('deja').onclick = cierraDuelo;
   }
 }
+// Caritas para el rival, mientras se espera a que elija
+let caraEn = -1e4;
+function mandaCara(i) { if (performance.now() - caraEn < 1000 || Sala.ocupada()) return; caraEn = performance.now(); suena('select'); Sala.haz({ k: 'cara', i }); }
+function sacaCara(i, mia) {
+  const e = $('fondo').parentElement, d = document.createElement('div'), j = mia ? Sala.mio() : B?.j; e.querySelector(mia ? '.carita.mia' : '.carita:not(.mia)')?.remove();
+  d.className = 'carita' + (mia ? ' mia' : ''); d.innerHTML = (j ? cab(j) : '') + Caras.cara(i); if (j) d.style.setProperty('--c', COLORES[j.c]); e.append(d); setTimeout(() => d.remove(), 2200); if (!mia) suena('select');
+}
 function cierraDuelo() { const gana = dv?.gana && S.sala?.fase === 'juego'; dv = null; ocupado = false; $('combate').hidden = true; if (gana) vuelaMedalla(); }
 
 /* ---------- Arranque ---------- */
-Sala.inicia({ clave: () => history.replaceState(null, '', '#s=' + S.clave), estado, tic, mundo, fuera, lenta: () => { if ($('eTxt')) $('eTxt').textContent = 'Nadie contesta todavía. Comprueba que el anfitrión tiene la sala abierta y que hay cobertura.'; }, vieja: () => avisa('Hay una versión nueva del juego. Recarga la página.', 0), relevo: () => avisa('Ahora llevas tú la sala.', 4000), red: () => {} });
+Sala.inicia({ clave: () => history.replaceState(null, '', '#s=' + S.clave), estado, tic, mundo, fuera, lenta: () => { if ($('eTxt')) $('eTxt').textContent = 'Nadie contesta todavía. Comprueba que el anfitrión tiene la sala abierta y que hay cobertura.'; }, vieja: () => miraVersion(true), relevo: () => avisa('Ahora llevas tú la sala.', 4000), red: () => {} });
 usaMapa(G.actual); ponCasa();
 {
   const k = location.hash.startsWith('#s=') ? limpiaClave(location.hash) : '';

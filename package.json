@@ -1,0 +1,8 @@
+{
+  "name": "maleza",
+  "private": true,
+  "scripts": {
+    "pretest": "node tools/version.mjs",
+    "test": "node tests/reglas.js"
+  }
+}

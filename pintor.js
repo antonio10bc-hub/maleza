@@ -208,14 +208,20 @@ const Pintor = {
     g.beginPath(); g.moveTo(x - .42, y); g.quadraticCurveTo(x - .32, y - .5, x - .5 + w, y - h); g.quadraticCurveTo(x - .12, y - .7, x - .1, y - .42); g.quadraticCurveTo(x - .06, y - .9, x + .04 + w, y - h - .35); g.quadraticCurveTo(x + .16, y - .8, x + .14, y - .42); g.quadraticCurveTo(x + .24, y - .7, x + .52 + w, y - h + .08); g.quadraticCurveTo(x + .34, y - .4, x + .42, y); g.closePath();
     g.fillStyle = z > .66 ? '#4d8a34' : z > .33 ? '#64a03a' : '#7fb846'; g.fill(); g.strokeStyle = '#27421f'; g.lineWidth = .06; g.stroke();
   },
-  dibuja(c, S, cam, vx, vy) {
-    const r = S.r, T = this.T;
-    c.drawImage(S.todo, -r, -r, 2 * r, 2 * r);
+  // ¿Tapan los trozos ya pintados toda la pantalla? Entonces no hace falta pintar nada debajo
+  cubre(S, cam, vx, vy) {
+    const r = S.r, T = this.T, n = Math.ceil(2 * r / T), f = v => Math.floor((v + r) / T); if (cam.z < 9 || cam.x - vx < -r || cam.x + vx > r || cam.y - vy < -r || cam.y + vy > r) return false;
+    for (let j = f(cam.y - vy); j <= Math.min(n - 1, f(cam.y + vy)); j++) for (let i = f(cam.x - vx); i <= Math.min(n - 1, f(cam.x + vx)); i++) if (!S.trozos.has(j * 100 + i)) return false;
+    return true;
+  },
+  dibuja(c, S, cam, vx, vy, tapa) {
+    const r = S.r, T = this.T, U = T + (tapa ? 1 / cam.z : 0); // sin fondo debajo, un píxel de solape para que no se vean las juntas
+    if (!tapa) c.drawImage(S.todo, -r, -r, 2 * r, 2 * r);
     if (cam.z < 9) return;
     const n = Math.ceil(2 * r / T), f = v => Math.max(0, Math.min(n - 1, Math.floor((v + r) / T))), faltan = [];
     for (let j = f(cam.y - vy); j <= f(cam.y + vy); j++) for (let i = f(cam.x - vx); i <= f(cam.x + vx); i++) {
       const k = j * 100 + i, t = S.trozos.get(k), x = i * T - r, y = j * T - r;
-      if (t) { S.trozos.delete(k); S.trozos.set(k, t); c.drawImage(t, x, y, T, T); } else faltan.push([Math.hypot(x + T / 2 - cam.x, y + T / 2 - cam.y), k, x, y]);
+      if (t) { S.trozos.delete(k); S.trozos.set(k, t); c.drawImage(t, x, y, U, U); } else faltan.push([Math.hypot(x + T / 2 - cam.x, y + T / 2 - cam.y), k, x, y]);
     }
     if (!faltan.length) return;
     const [, k, x, y] = faltan.sort((a, b) => a[0] - b[0])[0]; // uno por fotograma

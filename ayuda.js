@@ -1,7 +1,7 @@
 'use strict';
 // AYUDA «i», como la de Pique: tarjetas que se pasan con el dedo, cada una con una captura real y muy pocas palabras.
 // Cada paso: imagen de img/ayuda, texto y, si hay que tocar algo, dónde (en %). Las imágenes no se piden hasta abrirla.
-const PASOS = [['busca', 'Camina hasta una caja'], ['abre', 'Ábrela', 50, 50], ['fusiona', 'Tres iguales: ¡fusiona!', 61, 67], ['reta', 'Reta a otro jugador', 82, 37], ['combate', 'Saca tu mejor pieza', 11, 79], ['gana', 'Gana quien tenga más chapas']];
+const PASOS = [['busca', 'Camina hasta una caja'], ['abre', 'Ábrela', 50, 50], ['fusiona', 'Tres iguales: ¡fusiona!', 61, 73], ['reta', 'Reta a otro jugador', 79, 35], ['combate', 'Saca tu mejor pieza', 10, 74], ['gana', 'Gana quien tenga más chapas']];
 function ayuda() {
   let n = 0;
   modal(`<div class="ayuda" role="dialog" aria-label="Cómo se juega"><button id="ayX" aria-label="Cerrar">✕</button><div class="pasos">${PASOS.map(([k, t, x, y], i) => `<figure><div class="foto"><img src="img/ayuda/${k}.webp" alt="" width="600" height="800">${x == null ? '' : `<i class="dedo" style="left:${x}%;top:${y}%"></i>`}</div><figcaption><b>${i + 1}</b>${t}</figcaption></figure>`).join('')}</div><div class="puntos" aria-hidden="true">${PASOS.map(() => '<i></i>').join('')}</div><button class="ok" id="aySig"></button></div>`);

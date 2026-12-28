@@ -29,12 +29,18 @@ Hasta 30 móviles en una sala. Se entra con el QR, el enlace o el código de 5 l
 - `grupo.js`: portada, vestíbulo, los demás en el mapa, retos y ranking.
 - `final.js`: secuencia de fin de partida (recuento, clasificación, campeón y datos curiosos), al mismo tiempo en todos los móviles.
 - Si cambia el formato de los mensajes, subir `PROTO`.
-- Probar: `node tests/reglas.js`. Con `?net=local&yo=a` (y `yo=b`…) varias pestañas del mismo navegador juegan sin internet.
+- Probar: `npm test` (antes escribe `version.js`, la huella de lo publicado: hay que pasarlo antes de cada push). Con `?net=local&yo=a` (y `yo=b`…) varias pestañas del mismo navegador juegan sin internet.
 - Límite: el anfitrión se fía de lo que dice cada móvil sobre dónde está.
 - `demo.html` + `demo-bot.js`: varios móviles en una página, el tuyo y los de los bots, sin servidores. No toca la partida guardada (`DEMO` en `juego.js`).
 - Sala: misma composición que la de Pique (`vestibulo()` en `grupo.js`). Los bots los mueve el anfitrión (`Bots` en `sala.js`) con las mismas reglas que una persona.
 - Zonas: el anfitrión dibuja dónde salen las cajas (`zonas()` en `juego.js`, `m.zonas`). Solo se ven al dibujarlas, nunca en partida. `vz` marca la versión, para que lleguen a los demás.
 - No se puede retar hasta pasados 3 minutos (`TREGUA` en `sala.js`), o el 30 % de la partida si dura menos de 10.
+- `version.js`: al volver a la pestaña, si hay otra versión publicada se recarga sola en la portada o en la sala, nunca en plena partida (`miraVersion` en `juego.js`).
+- La cabeza junto a cada nombre: `cab(j)` (elemento `<cara-yo>`, en `arte.js`) y `rico(texto, jugadores)` en `grupo.js`.
+- `caras.js`: caritas para el rival mientras elige pieza; van en el combate (`d.c`) y las valida el anfitrión.
+- `mano.js`: la mano que enseña a andar, abrir una caja y sacar pieza la primera vez (`gesto()` en `juego.js`); después avisan las llamadas.
+- `compartir.js`: la postal del podio que se manda al grupo desde el final. No lleva el mapa ni ningún dato del sitio.
+- Móviles justos: el mapa baja de nitidez solo (2, 1,5 y 1) si no llega a unos 38 fotogramas por segundo y se recuerda una semana; `?lite=1` la fuerza al mínimo. No se pinta nada debajo de los trozos ya hechos (`Pintor.cubre`), ni el mapa detrás del combate o del final.
 - `ayuda.js`: el botón «i», como el de Pique, con capturas reales en `img/ayuda/`.
 - Demo: `demo.html` (varios móviles) y `demo.html?solo` (solo el tuyo, contra bots). Sus botones de arriba ganan un combate, ganan la partida o la terminan al momento; están en `Prueba`, en `demo-bot.js`, y no salen en el juego normal.
 - Audio: `sonido.js` es el motor de Cubilete; la música y los efectos se componen en `tools/audio/` y se generan con `node tools/audio/render.mjs` (solo macOS), que escribe `audio/` y `sonido-datos.js`. Música y sonidos se apagan por separado en Ajustes.

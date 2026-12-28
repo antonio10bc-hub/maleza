@@ -57,7 +57,7 @@ function pintaOro() {
 let lejos = false, puntoCal = null, trazo = null, vigia = null, ultima = null, primera = true, prec = 0, calibrando = false;
 const libre = () => vista === 'mapa' && $('combate').hidden && $('hoja').hidden;
 let tAviso;
-function avisa(t, ms = 3500) { $('aviso').textContent = t; clearTimeout(tAviso); if (ms) tAviso = setTimeout(() => $('aviso').textContent = '', ms); }
+function avisa(t, ms = 3500, html) { html ? $('aviso').innerHTML = html : $('aviso').textContent = t; clearTimeout(tAviso); if (ms) tAviso = setTimeout(() => $('aviso').textContent = '', ms); }
 
 const encima = p => { const alcance = modo === 'gps' ? Math.max(4, Math.min(7, prec * .8)) : 1.8; return [...(oro ? [oro] : []), ...cajas()].find(k => dist([k.x, k.y], p) < alcance); };
 function mueve(p) {
@@ -91,8 +91,8 @@ function falloGPS(e) {
   else avisa('Buscando satélites…');
 }
 let cerrojo = null;
-async function despierta() { try { cerrojo = await navigator.wakeLock?.request('screen'); } catch {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && modo === 'gps') despierta(); });
+async function despierta() { if (cerrojo && !cerrojo.released) return; try { cerrojo = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (modo === 'gps' || enSala())) despierta(); }); // andando o en una sala, la pantalla no se apaga
 const rotula = (el, h) => { if (el.dataset.h === h) return false; el.dataset.h = h; el.innerHTML = h; return true; };
 function barra() { const s = enSala(); rotula($('bCompite'), s ? 'Retar' : 'Competir'); rotula($('bMapas'), s ? 'Ranking' : 'Mapas'); $('bModo').hidden = s; $('bModo').textContent = modo === 'gps' ? 'Jugar en casa' : 'Usar GPS'; }
 function ponGPS() {
@@ -106,7 +106,8 @@ function ponGPS() {
 }
 function ponCasa() {
   if (vigia !== null) navigator.geolocation.clearWatch(vigia);
-  vigia = null; modo = 'casa'; lejos = false; cerrojo?.release?.(); cerrojo = null; ultima = null;
+  vigia = null; modo = 'casa'; lejos = false; ultima = null;
+  if (enSala()) despierta(); else { cerrojo?.release?.(); cerrojo = null; }
   if (!dentro(yo, limite)) yo = borde(yo, limite);
   $('joy').hidden = false; barra(); $('senal').textContent = enSala() ? 'Con mando' : 'Modo casa'; verVista('mapa');
 }
@@ -137,7 +138,16 @@ function verVista(v) {
 /* ---------- Dibujo ---------- */
 const cv = $('mapa'); let c = cv.getContext('2d'); // final.js lo cambia un momento para dibujar a quien gana
 let W, H, cam = { x: 0, y: 0, z: 14 };
-function mide() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); }
+// Nitidez: en móviles que no llegan a unos 38 fotogramas por segundo baja sola (2, 1,5 y 1) y se recuerda una semana. ?lite=1 la deja al mínimo.
+let tope = 2; try { const [v, t] = JSON.parse(localStorage.getItem('maleza.res') || '[]'); if ([1, 1.5].includes(v) && Date.now() - t < 6048e5) tope = v; } catch {} if (/[?&]lite=1/.test(location.search)) tope = 1;
+const nitidez = () => Math.min(devicePixelRatio || 1, tope);
+let ritmo = [0, 0];
+function vigilaRitmo(ms) {
+  if (ms > 250 || nitidez() <= 1) return void (ritmo = [0, 0]); // venía de una pausa, o ya no se puede bajar más
+  ritmo[0] += ms; if (++ritmo[1] < 100) return; const media = ritmo[0] / 100; ritmo = [0, 0]; if (media < 26) return;
+  tope = nitidez() > 1.5 ? 1.5 : 1; mide(); if (!DEMO) try { localStorage.setItem('maleza.res', JSON.stringify([tope, Date.now()])); } catch {}
+}
+function mide() { const d = nitidez(); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener('resize', mide); mide();
 const camino = (pts, cierra = true) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (cierra) c.closePath(); };
 const bola = (x, y, r, f) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = f; c.fill(); };
@@ -147,19 +157,20 @@ const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let antes = 0;
 function cuadro(t) {
   requestAnimationFrame(cuadro);
-  const dt = Math.min(.05, (t - antes) / 1000); relojOro(Math.min(1, (t - antes) / 1000)); antes = t;
-  if (!$('combate').hidden) return;
+  const quieta = !$('hoja').hidden; if (quieta && t - antes < 60) return; // con una hoja encima basta con unas 15 veces por segundo
+  const dt = Math.min(quieta ? .1 : .05, (t - antes) / 1000); if (libre() && !document.hidden) vigilaRitmo(t - antes); else ritmo = [0, 0]; relojOro(Math.min(1, (t - antes) / 1000)); antes = t;
+  if (!$('combate').hidden || !$('final').hidden) return;
   if (modo === 'casa' && libre()) {
     const [jx, jy] = mando(), vel = generado() ? 5 : 3.2;
-    if (jx || jy) { const p = [yo[0] + jx * vel * dt, yo[1] + jy * vel * dt]; if (dentro(p, limite) && (!edificios().some(e => dentro(p, e)) || edificios().some(e => dentro(yo, e)))) mueve(p); }
+    if (jx || jy) { if ((andado += vel * dt) > 4) mano.hecho('palo'); const p = [yo[0] + jx * vel * dt, yo[1] + jy * vel * dt]; if (dentro(p, limite) && (!edificios().some(e => dentro(p, e)) || edificios().some(e => dentro(yo, e)))) mueve(p); }
   }
   const f = Math.min(1, dt * (modo === 'gps' ? 4 : 20)); pinta[0] += (yo[0] - pinta[0]) * f; pinta[1] += (yo[1] - pinta[1]) * f;
   const todo = vista !== 'mapa' || entero, [mx, my, mw, mh] = marco, z = todo ? Math.min(W / (mw + 6), (H - 240) / (mh + 6)) : zJuego();
   const cx = todo ? mx : pinta[0], cy = todo ? my : pinta[1], g = Math.min(1, dt * 7);
   cam.x += (cx - cam.x) * g; cam.y += (cy - cam.y) * g; cam.z += (z - cam.z) * g;
-  c.fillStyle = '#c69a68'; c.fillRect(0, 0, W, H);
+  const tapa = !!cuadroP && Pintor.cubre(cuadroP, cam, W / 2 / cam.z, H / 2 / cam.z); if (!tapa) { c.fillStyle = '#c69a68'; c.fillRect(0, 0, W, H); }
   c.save(); c.translate(W / 2, H / 2); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y); c.lineJoin = c.lineCap = 'round';
-  suelo(); if (generado()) campamento(t);
+  suelo(tapa); if (generado()) campamento(t);
   const kc = todo ? Math.max(1.1, 17 / cam.z) : 1.1; // en la vista completa, tamaño de icono
   if (vista === 'zonas') pintaZonas(); // en partida no las ve nadie, tampoco el anfitrión
   const cosas = [...(vista === 'zonas' ? [] : cajas()), ...(oro ? [oro] : [])].map(k => [k.y, () => Pintor.caja(c, k.x, k.y, k === oro ? kc * 1.35 : kc, quieto ? 0 : t, k === oro)]);
@@ -175,10 +186,10 @@ function cuadro(t) {
 const zJuego = () => Math.max(16, Math.min(W, H) / 23);
 let marco = [0, 0, 26, 36];
 function encuadra() { const x = limite.map(p => p[0]), y = limite.map(p => p[1]), a = Math.min(...x), b = Math.max(...x), d = Math.min(...y), e = Math.max(...y); marco = [(a + b) / 2, (d + e) / 2, b - a, e - d]; }
-function suelo() {
+function suelo(tapa) {
   const r = cuadroP?.r || D.r || 70;
-  c.fillStyle = '#5c8a48'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8);
-  if (cuadroP) Pintor.dibuja(c, cuadroP, cam, W / 2 / cam.z, H / 2 / cam.z);
+  if (!tapa) { c.fillStyle = '#5c8a48'; c.fillRect(-r * 4, -r * 4, r * 8, r * 8); }
+  if (cuadroP) Pintor.dibuja(c, cuadroP, cam, W / 2 / cam.z, H / 2 / cam.z, tapa);
   c.beginPath(); c.rect(-r * 4, -r * 4, r * 8, r * 8); limite.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = '#1f3a2c96'; c.fill('evenodd');
   camino(limite); for (const [q, w] of [['#8a5a34', .9], ['#fff3d6', .62], ['#ee6a4e', .26]]) { c.strokeStyle = q; c.lineWidth = w; c.stroke(); }
 }
@@ -385,7 +396,7 @@ function abreCaja({ p, dor, nueva, entra }) {
   palo = [0, 0]; bolita.style.transform = ''; navigator.vibrate?.([60, 40, 60]); suena('caja');
   abre(`<div class="abrir"><h2>${dor ? '¡La caja dorada!' : '¡Una caja!'}</h2><button id="cajon" aria-label="Abrir la caja">${Arte.img(dor ? 'oro' : 'caja')}</button><p>Tócala para abrirla</p></div>`);
   $('cajon').onclick = async () => {
-    $('cajon').onclick = null; $('cajon').classList.add('tiembla'); suena('agita'); navigator.vibrate?.([30, 50, 30, 50, 30]); await espera(quieto ? 100 : 800);
+    mano.hecho('cajon'); $('cajon').onclick = null; $('cajon').classList.add('tiembla'); suena('agita'); navigator.vibrate?.([30, 50, 30, 50, 30]); await espera(quieto ? 100 : 800);
     const nv = nivelDe(p); suena('premio' + nv); navigator.vibrate?.(60 * nv);
     abre(`<div class="abrir premio n${nv}"><h2>${nombre(p)}</h2><div class="sale">${ficha(p)}</div><p>${nueva ? '¡Nueva! ' : `Ya tienes ${I.piezas[p]}. `}${entra ? 'Se une a tu equipo.' : 'Va a la reserva.'}</p><div class="pie"><button class="ok" id="sigue">Seguir</button></div></div>`);
     $('sigue').onclick = () => { cierra(); if (enSala()) return; const n = cajas().length; avisa(n ? `Queda${n > 1 ? 'n' : ''} ${n} caja${n > 1 ? 's' : ''} en el mapa.` : 'No quedan cajas. En menos de un minuto saldrán más.'); };
@@ -404,7 +415,7 @@ async function usaMapa(id, suyo) { // suyo: el mapa de una sala, que no es de es
     if (!foto) avisa(suyo ? 'La foto aérea no ha llegado: verás el mapa sencillo.' : 'No encuentro la foto de este mapa. Créalo otra vez para recuperarla.', 6000); }
   if (generado()) { const m = D, t = $('aviso').textContent; if (!t) avisa('Dibujando el mapa…', 0); await espera(50); if (D !== m) return; if (!t) avisa('', 0); }
   const suyoD = D; await Arte.listo; if (D !== suyoD) return;
-  cuadroP = Pintor.prepara(generado() ? D : DIBUJADO, foto, Math.min(40, zJuego() * Math.min(devicePixelRatio || 1, 2)));
+  cuadroP = Pintor.prepara(generado() ? D : DIBUJADO, foto, Math.min(40, zJuego() * nitidez()));
   if (enSala()) return;
   if (!D.cajas || D.ritmo !== 2) { D.ritmo = 2; reparte(); } // los mapas de antes tenían menos cajas y más lentas
   if (modo === 'gps' && !D.origen && !(D === G && G.oculto)) calibra();
@@ -479,7 +490,7 @@ function piensa() {
   return l.map(x => [m.reduce((s, y) => s + duelo(x.p, y.p), 0) / m.length + Math.random() * .7, x]).sort((a, b) => b[0] - a[0])[0][1];
 }
 function campo() {
-  $('combate').hidden = false; $('cuenta').hidden = true; palo = [0, 0]; bolita.style.transform = ''; const e = $('fondo').parentElement; Pintor.escena($('fondo'), e.clientWidth, e.clientHeight, Math.min(devicePixelRatio || 1, 2));
+  $('combate').hidden = false; $('cuenta').hidden = true; palo = [0, 0]; bolita.style.transform = ''; const e = $('fondo').parentElement; Pintor.escena($('fondo'), e.clientWidth, e.clientHeight, nitidez());
   $('bRival').innerHTML = $('bMio').innerHTML = ''; suena('combate');
 }
 function compite() {
@@ -488,9 +499,10 @@ function compite() {
   campo(); turno(`${B.nombre} quiere jugar. ¿Qué sacas?`);
 }
 function pintaEquipos() {
-  $('fRival').innerHTML = `${esc(B.nombre)}<div class="mini">${B.riv.map(x => `<span class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</span>`).join('')}</div>`;
-  $('acciones').innerHTML = `<div class="seis">${B.mio.map((x, i) => `<button data-i="${i}" ${x.fuera || ocupado ? 'disabled' : ''} class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</button>`).join('')}</div><button id="deja" ${ocupado ? 'disabled' : ''}>Abandonar</button>`;
-  $('acciones').querySelectorAll('[data-i]').forEach(b => b.onclick = () => (B.saca || juega)(B.mio[+b.dataset.i])); $('deja').onclick = B.deja || sale;
+  $('fRival').innerHTML = `<span class="quien">${B.j ? cab(B.j) : ''}${esc(B.nombre)}</span><div class="mini">${B.riv.map(x => `<span class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</span>`).join('')}</div>`;
+  $('acciones').innerHTML = `<div class="seis">${B.mio.map((x, i) => `<button data-i="${i}" ${x.fuera || ocupado ? 'disabled' : ''} class="${x.fuera ? 'cae' : ''}">${ficha(x.p)}</button>`).join('')}</div>${B.cara && ocupado ? `<div class="caras">${Caras.DICE.map((t, i) => `<button data-cara="${i}" aria-label="Mandar carita: ${t}">${Caras.cara(i)}</button>`).join('')}</div>` : `<button id="deja" ${ocupado ? 'disabled' : ''}>Abandonar</button>`}`;
+  $('acciones').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { mano.hecho('pieza'); (B.saca || juega)(B.mio[+b.dataset.i]); }); if ($('deja')) $('deja').onclick = B.deja || sale;
+  $('acciones').querySelectorAll('[data-cara]').forEach(b => b.onclick = () => B.cara(+b.dataset.cara));
 }
 const sale = () => { B = null; ocupado = false; $('combate').hidden = true; };
 function turno(t) { ocupado = false; B.el = piensa(); $('texto').textContent = t; pintaEquipos(); }
@@ -518,12 +530,29 @@ async function juega(x) {
 }
 $('bCompite').onclick = () => enSala() ? retar() : compite();
 
+/* ---------- La mano (mano.js): la primera vez enseña a andar, a abrir una caja y a sacar una pieza ---------- */
+const BOT = /[?&]yo=demo[1-9]/.test(location.search); // los móviles de los bots de la demo ni la enseñan ni aprenden
+const mano = creaMano({ clave: BOT ? 'maleza.gestosBot' : 'maleza.gestos', espera: { palo: 0, cajon: 0, pieza: 0 } }); document.body.append(mano.e);
+let andado = 0, guiando = false, guiaEn = 0;
+function gesto() {
+  if (BOT || !$('modal').hidden || !$('final').hidden || !$('reto').hidden) return null;
+  const en = (id, el) => { const r = el?.getBoundingClientRect(); return r?.width ? { k: 'toca', id, x: r.left + r.width / 2, y: r.top + r.height * .55, fijo: true } : null; };
+  if (!$('combate').hidden) return ocupado ? null : en('pieza', $('acciones').querySelector('[data-i]:not([disabled])'));
+  if (!$('hoja').hidden) return $('cajon')?.onclick ? en('cajon', $('cajon')) : null;
+  if (!libre() || modo !== 'casa' || entero || !I.piezas || enSala() && Sala.S.sala?.fase !== 'juego') return null;
+  const k = [...(oro ? [oro] : []), ...cajas()].sort((a, b) => dist([a.x, a.y], yo) - dist([b.x, b.y], yo))[0], r = joy.getBoundingClientRect(), a = k ? Math.atan2(k.y - yo[1], k.x - yo[0]) : -.6;
+  return { k: 'desliza', id: 'palo', x: r.left + r.width / 2, y: r.top + r.height / 2, dx: Math.cos(a) * 46, dy: Math.sin(a) * 46, fijo: true }; // hacia la caja más cercana
+}
+function guia() { if (!guiando) { guiando = true; guiaEn = performance.now(); requestAnimationFrame(guiaPaso); } } // solo gasta fotogramas mientras hay algo que enseñar
+function guiaPaso(t) { const si = mano.frame(gesto(), Math.max(0, Math.min(.05, (t - guiaEn) / 1000))); guiaEn = t; if (si || mano.visible) requestAnimationFrame(guiaPaso); else guiando = false; }
+addEventListener('pointerdown', () => mano.toca(true), true); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => mano.toca(false), true);
+
 /* ---------- Llamadas: si te quedas parado, el juego te enseña qué toca ---------- */
 let tocado = 0, turnoEn = 0, retoEn = 0, avisoTurno = 0, quietoEn = 0, quietoAqui = [0, 0], llamada = 0, cual = 0;
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => tocado = performance.now(), true);
 const llama = (el, ms = 2600) => { el.classList.add('llama'); clearTimeout(el.tLlama); el.tLlama = setTimeout(() => el.classList.remove('llama'), ms); };
 function llamadas() {
-  const t = performance.now(), sin = t - tocado;
+  const t = performance.now(), sin = t - tocado; guia();
   // Tu turno en un combate: las piezas se mueven hasta que toques una
   const listo = !$('combate').hidden && !ocupado && $('acciones').querySelector('[data-i]:not([disabled])'); turnoEn = listo ? turnoEn || t : 0;
   const prisa = !!listo && t - Math.max(turnoEn, tocado) > 2200; $('acciones').parentElement.classList.toggle('prisa', prisa);
@@ -544,5 +573,21 @@ function llamadas() {
   if (!l.length) return; const [el, txt] = l[cual++ % l.length]; avisa(txt, 4500); if (el) llama(el);
 }
 setInterval(llamadas, 400);
+
+/* ---------- Versión: si hay otra publicada, se recarga sola en la portada o en la sala, nunca en plena partida ---------- */
+let nuevaV = '', mirandoV = false, miradaV = -1e5;
+async function miraVersion(rara) { // rara: alguien de la sala habla otro formato
+  if (nuevaV || mirandoV || performance.now() - miradaV < 8000) return; mirandoV = true; miradaV = performance.now();
+  try {
+    const n = /'(\w+)'/.exec(await (await fetch('version.js', { cache: 'no-store' })).text())?.[1];
+    if (n && n !== VERSION && sessionStorage.getItem('maleza.version') !== n) { nuevaV = n; recarga(); } else if (rara) avisa('La sala usa otra versión del juego: que recarguen la página.', 0);
+  } catch {}
+  mirandoV = false;
+}
+function recarga() {
+  const h = $('hoja'); if (!nuevaV || DEMO || h.hidden || !$('modal').hidden || document.activeElement?.matches('input') || !(h.classList.contains('port') || h.classList.contains('lob') || hojaDe === 'entrando')) return;
+  sessionStorage.setItem('maleza.version', nuevaV); nuevaV = ''; location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) miraVersion(); });
 // Qué música toca: la de paseo, o la de combate mientras dure. Con una hoja encima suena como detrás de una puerta.
 setInterval(() => { Sonido.setMusicTrack($('combate').hidden ? 'mapa' : 'combate'); Sonido.setMusicMuffled($('combate').hidden && !$('hoja').hidden && !$('hoja').classList.contains('lob')); }, 250);
