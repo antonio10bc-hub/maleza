@@ -331,7 +331,7 @@ $('eLim').onclick = () => { marcando = !marcando; $('eLim').classList.toggle('ok
 $('eListo').onclick = () => verVista('mapa');
 $('bAjustes').onclick = () => enSala() ? hojaSala() : ajustes(cierra);
 function ajustes(volver) { // en la sala lleva también su código y la salida, como en Pique
-  abre(`<h2>Ajustes</h2><div class="sonido aju">${enSala() ? `<p class="cod">Sala <b>${Sala.S.clave}</b></p>` : ''}${MANDOS()}${enSala() ? '<button id="ajSal">Salir de la sala</button>' : ''}<a id="ajSobre" href="https://sobremesa10bc.vercel.app/"><span>Volver a Sobremesa</span><img src="img/sobremesa.png" alt="" width="34" height="34"></a></div><div class="pie"><button id="ajNo">Cerrar</button></div>`);
+  abre(`<h2>Ajustes</h2><div class="sonido aju">${enSala() ? `<p class="cod">Sala <b>${Sala.S.clave}</b></p>` : ''}${MANDOS()}${enSala() ? '<button id="ajSal">Salir de la sala</button>' : ''}<a id="ajSobre" href="https://sobremesa10bc.es/"><span>Volver a Sobremesa</span><img src="img/sobremesa.png" alt="" width="34" height="34"></a></div><div class="pie"><button id="ajNo">Cerrar</button></div>`);
   ataSonido(); $('ajNo').onclick = volver; seguro('ajSal', salir);
   const l = $('ajSobre'); l.onclick = e => { if (l.dataset.si) return; e.preventDefault(); l.dataset.si = 1; l.firstElementChild.textContent = '¿Salir? Toca otra vez'; setTimeout(() => { delete l.dataset.si; l.firstElementChild.textContent = 'Volver a Sobremesa'; }, 3500); };
 }
